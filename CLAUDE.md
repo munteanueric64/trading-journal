@@ -41,7 +41,7 @@ src/
   db/         Dexie schema + repositories.
   app/        app-level logic without UI (import planning: account matching, reconciliation).
   ui/         Preact UI: db.ts (single Dexie instance + useLiveQuery hook), router.ts (hash
-              routes), theme.ts, format.ts, components/, pages/ (Dashboard, Trades, Import,
+              routes), theme.ts, format.ts, components/, pages/ (Dashboard, Trades, TradeDetail, Import,
               Accounts, Settings).
   styles/     CSS variables (light/dark tokens).
 bridge/       Python scripts run locally on Windows (MT5 export, Rithmic skeleton).
@@ -61,6 +61,10 @@ samples/      anonymized example exports used by tests.
   setup, rating, rules followed, initial stop, screenshots) lives in a separate
   `TradeAnnotation` keyed by a stable trade id (hash of the first fill), so rebuilds and
   re-imports never lose it.
+- **Annotations:** autosaved from the trade page (`#/trade?id=`). Tag and setup names are stored
+  on the annotation; the `tags`/`setups` tables only feed suggestions. Screenshots are Blobs
+  in IndexedDB (paste, drop or file picker). R-multiple: annotation risk amount, else initial
+  stop × largest position × point value (`domain/risk.ts`); MT5 trades need the risk amount.
 - **Pairing:** one central engine. Strategy `fifo-flat` (futures, MT5 netting: a trade
   runs from flat to flat; reversal fills are split) and `position-id` (MT5 hedging).
 - **Dedup:** fill id = hash(account, source, external id); fallback hash of fields +
