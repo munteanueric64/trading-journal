@@ -116,6 +116,12 @@ Time,Action,Quantity,Price,Commission,Fill Id`. Time like `09/15/2026 18:39:18.8
   hidden filler cells (`class="hidden"`, Positions `colspan="8"`, Deals one cell) that must
   be skipped; numbers use a space as thousands separator (`5 182.69`); all cells are text.
   `readHtmlTableGrid` turns it into the same grid as the XLSX, so one parser serves both.
+- **Generic CSV (`importers/genericCsv.ts`):** any execution CSV the detector does not know
+  opens the column mapper. The `CsvMapping` names columns by header, plus delimiter, lines to
+  skip, date order (`ymd`/`mdy`/`dmy`/epoch), timezone for times without an offset, decimal
+  separator and buy/sell values (or the quantity sign). Mappings are saved as presets in
+  `settings.csvPresets` (so they are in backups) and re-applied when a file has all their
+  columns. Dedup uses the execution id column, else a hash of the row fields.
 - **FivePercent (The5ers) MT5 server time:** observed UTC+2 in December 2026. Whether the
   summer offset follows EU or US DST is not verified yet.
 - **UI checks:** besides unit tests, drive the built app with Playwright (`npm run build`,

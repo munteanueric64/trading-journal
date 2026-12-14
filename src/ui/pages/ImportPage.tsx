@@ -5,10 +5,18 @@ import {
   reconcile,
   type Reconciliation,
 } from '../../app/importPlan';
+import { loadCsvPresets, saveCsvPreset } from '../../db/csvPresets';
 import { createAccount, importFills, undoImport, updateAccount } from '../../db/repository';
 import { computeBalance } from '../../domain/balance';
 import type { Account } from '../../domain/types';
+import {
+  findPreset,
+  genericCsvImporter,
+  type CsvMapping,
+  type CsvPreset,
+} from '../../importers/genericCsv';
 import { detectImporter } from '../../importers/registry';
+import { decodeText } from '../../importers/shared/csv';
 import {
   ImportError,
   type ImportFile,
@@ -17,6 +25,7 @@ import {
   type ParsedImport,
 } from '../../importers/types';
 import { AccountForm } from '../components/AccountForm';
+import { CsvMapper } from '../components/CsvMapper';
 import { db, useLiveQuery } from '../db';
 import { formatDateTime, formatMoney, formatNumber } from '../format';
 import { href } from '../router';
@@ -55,16 +64,26 @@ export function ImportPage() {
   const [error, setError] = useState('');
   const [results, setResults] = useState<Result[]>([]);
   const [over, setOver] = useState(false);
+  const [mapping, setMapping] = useState<
+    { file: ImportFile; text: string; preset: CsvPreset | undefined; roots: string[] } | undefined
+  >();
 
   const openFile = async (f: File) => {
     setError('');
     setPending(undefined);
+    setMapping(undefined);
     try {
       const file: ImportFile = { name: f.name, bytes: new Uint8Array(await f.arrayBuffer()) };
       const importer = detectImporter(file);
       if (!importer) {
+        if (/\.(csv|txt|tsv)$/i.test(f.name)) {
+          const text = decodeText(file.bytes);
+          const preset = findPreset(await loadCsvPresets(db), text);
+          setMapping({ file, text, preset, roots: await knownRoots() });
+          return;
+        }
         setError(
-          `"${f.name}" is not a supported file. Supported: MotiveWave executions CSV, MT5 trade history report (XLSX or HTML).`,
+          `"${f.name}" is not a supported file. Supported: MotiveWave executions CSV, MT5 trade history report (XLSX or HTML), or any CSV with column mapping.`,
         );
         return;
       }
@@ -74,6 +93,20 @@ export function ImportPage() {
         sourceTimezone: 'UTC',
       });
       setPending({ file, importer, preview });
+    } catch (e) {
+      setError(errorText(e));
+    }
+  };
+
+  const confirmMapping = async (m: CsvMapping, presetName: string | undefined) => {
+    if (!mapping) return;
+    setError('');
+    try {
+      if (presetName) await saveCsvPreset(db, presetName, m);
+      const importer = genericCsvImporter(m);
+      const preview = importer.parse(mapping.file, { knownRoots: mapping.roots });
+      setPending({ file: mapping.file, importer, preview });
+      setMapping(undefined);
     } catch (e) {
       setError(errorText(e));
     }
@@ -159,12 +192,13 @@ export function ImportPage() {
       >
         <strong>Drop a file here or click to choose</strong>
         <div class="muted small" style={{ marginTop: '0.5rem' }}>
-          MotiveWave executions (.csv) · MT5 trade history report (.xlsx or .html). Files are read
-          in your browser and never uploaded.
+          MotiveWave executions (.csv) · MT5 trade history report (.xlsx or .html) · any other CSV
+          of executions (you map the columns once). Files are read in your browser and never
+          uploaded.
         </div>
         <input
           type="file"
-          accept=".csv,.xlsx,.html,.htm"
+          accept=".csv,.txt,.tsv,.xlsx,.html,.htm"
           style={{ display: 'none' }}
           onChange={(e) => {
             const f = e.currentTarget.files?.[0];
@@ -178,6 +212,18 @@ export function ImportPage() {
         <div class="notice" role="alert">
           {error}
         </div>
+      )}
+
+      {mapping && (
+        <CsvMapper
+          key={mapping.file.name}
+          fileName={mapping.file.name}
+          text={mapping.text}
+          knownRoots={mapping.roots}
+          preset={mapping.preset}
+          onCancel={() => setMapping(undefined)}
+          onConfirm={confirmMapping}
+        />
       )}
 
       {pending && (
@@ -342,7 +388,8 @@ function TargetChooser({
         <>
           <p class="muted small">
             Check the starting balance, prop firm details and commissions (MotiveWave exports
-            contain no commissions) before importing. Everything can be changed later.
+            contain no commissions; they apply to CSV rows without one) before importing. Everything
+            can be changed later.
           </p>
           <AccountForm
             initial={accountFromHints(parsed)}

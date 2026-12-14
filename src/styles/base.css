@@ -59,6 +59,12 @@ h2 {
   margin: 0 0 0.75rem;
 }
 
+h3 {
+  font-size: 0.9rem;
+  margin: 1.25rem 0 0.5rem;
+  color: var(--muted);
+}
+
 /* Layout */
 .update-bar {
   display: flex;
