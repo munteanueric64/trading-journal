@@ -65,6 +65,10 @@ samples/      anonymized example exports used by tests.
   on the annotation; the `tags`/`setups` tables only feed suggestions. Screenshots are Blobs
   in IndexedDB (paste, drop or file picker). R-multiple: annotation risk amount, else initial
   stop × largest position × point value (`domain/risk.ts`); MT5 trades need the risk amount.
+- **Backup:** versioned JSON (`db/backup.ts`, `format: trading-journal-backup`, `version`).
+  Trades are not exported (rebuilt after restore); screenshots are base64. Restore validates
+  first, then replaces everything in one transaction. Bump `BACKUP_VERSION` and add a
+  migration in `parseBackup` when the stored shape changes; never drop old versions.
 - **Pairing:** one central engine. Strategy `fifo-flat` (futures, MT5 netting: a trade
   runs from flat to flat; reversal fills are split) and `position-id` (MT5 hedging).
 - **Dedup:** fill id = hash(account, source, external id); fallback hash of fields +

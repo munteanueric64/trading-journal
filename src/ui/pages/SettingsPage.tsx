@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'preact/hooks';
 import { rebuildAllTrades } from '../../db/repository';
 import type { InstrumentSpec } from '../../domain/types';
+import { BackupCard } from '../components/BackupCard';
 import { db, useLiveQuery } from '../db';
 import { themePreference, type ThemePreference } from '../theme';
 
@@ -24,6 +25,7 @@ export function SettingsPage() {
           ))}
         </div>
       </div>
+      <BackupCard />
       <Instruments />
       <DangerZone />
     </>
@@ -160,8 +162,8 @@ function DangerZone() {
     <div class="card">
       <h2>Data</h2>
       <p class="muted small">
-        Everything is stored in this browser only. Clearing the browser's site data deletes it.
-        Backup/restore is coming next.
+        Everything is stored in this browser only. Clearing the browser's site data deletes it, so
+        download a backup first.
       </p>
       <button
         class="danger"
