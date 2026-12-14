@@ -1,6 +1,8 @@
 import type { ImportedFill, ImportedLedgerEntry } from '../db/repository';
 import { roundMoney } from '../domain/money';
 import type { Side } from '../domain/types';
+import { decodeText } from './shared/csv';
+import { readHtmlTableGrid } from './shared/htmlTable';
 import { assertTimeZone, zonedTimeToUtc } from './shared/time';
 import { readXlsxGrid, type CellValue, type Grid } from './shared/xlsx';
 import {
@@ -145,12 +147,13 @@ export function parseAccountLine(value: string): Mt5AccountInfo {
   return info;
 }
 
-/** Parses an MT5 "Trade History Report" grid (from XLSX, or HTML in the future). */
+/** Parses an MT5 "Trade History Report" grid (read from the XLSX or the HTML export). */
 export function parseMt5ReportGrid(
   grid: Grid,
   options: Pick<ImportOptions, 'sourceTimezone'>,
 ): ParsedImport {
-  if (firstCell(grid[0]) !== 'Trade History Report') {
+  const titleRow = grid.findIndex((row) => row.length > 0);
+  if (titleRow === -1 || firstCell(grid[titleRow]) !== 'Trade History Report') {
     throw new ImportError(
       'Not an MT5 Trade History Report (expected "Trade History Report" in the first row)',
     );
@@ -228,8 +231,7 @@ export function parseMt5ReportGrid(
       brokerProfit: 0,
       seq: seq++,
     };
-    const tp = row[P.tp];
-    if (typeof tp === 'number') open.takeProfit = tp;
+    if (str(row[P.tp]) !== '') open.takeProfit = num(row[P.tp], 'take profit');
     fills.push(open);
 
     if (!isTime(row[P.closeTime])) {
@@ -339,26 +341,31 @@ export function parseMt5ReportGrid(
   return { source: 'mt5-report', accounts: [account], warnings };
 }
 
+const isHtml = (name: string) => /\.html?$/i.test(name);
+
+function readGrid(file: ImportFile): Grid {
+  if (isHtml(file.name)) return readHtmlTableGrid(decodeText(file.bytes));
+  try {
+    return readXlsxGrid(file.bytes);
+  } catch (e) {
+    throw new ImportError(e instanceof Error ? e.message : 'Unreadable .xlsx file');
+  }
+}
+
 export const mt5ReportImporter: Importer = {
   source: 'mt5-report',
-  label: 'MT5 trade history report (XLSX)',
+  label: 'MT5 trade history report (XLSX or HTML)',
 
   detect(file: ImportFile): boolean {
-    if (!/\.xlsx$/i.test(file.name)) return false;
+    if (!/\.(xlsx|html?)$/i.test(file.name)) return false;
     try {
-      return firstCell(readXlsxGrid(file.bytes)[0]) === 'Trade History Report';
+      return firstCell(readGrid(file).find((row) => row.length > 0)) === 'Trade History Report';
     } catch {
       return false;
     }
   },
 
   parse(file: ImportFile, options: ImportOptions): ParsedImport {
-    let grid: Grid;
-    try {
-      grid = readXlsxGrid(file.bytes);
-    } catch (e) {
-      throw new ImportError(e instanceof Error ? e.message : 'Unreadable .xlsx file');
-    }
-    return parseMt5ReportGrid(grid, options);
+    return parseMt5ReportGrid(readGrid(file), options);
   },
 };

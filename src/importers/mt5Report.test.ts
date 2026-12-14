@@ -13,6 +13,12 @@ const sample: ImportFile = {
     readFileSync(new URL('../../samples/mt5/ReportHistory-sample.xlsx', import.meta.url)),
   ),
 };
+const htmlSample: ImportFile = {
+  name: 'ReportHistory-sample.html',
+  bytes: new Uint8Array(
+    readFileSync(new URL('../../samples/mt5/ReportHistory-sample.html', import.meta.url)),
+  ),
+};
 const options = { knownRoots: [], sourceTimezone: 'Europe/Athens' };
 
 describe('parseMt5Time', () => {
@@ -174,6 +180,25 @@ describe('mt5ReportImporter', () => {
     const p = parseMt5ReportGrid(grid, options);
     expect(p.warnings.join(' ')).toMatch(/differs/);
     expect(p.warnings.join(' ')).toMatch(/Deals/);
+  });
+});
+
+describe('mt5ReportImporter – HTML export', () => {
+  it('detects the UTF-16 HTML report', () => {
+    expect(mt5ReportImporter.detect(htmlSample)).toBe(true);
+    expect(
+      mt5ReportImporter.detect({
+        name: 'x.html',
+        bytes: new TextEncoder().encode('<html><tr><td>Hi</td></tr>'),
+      }),
+    ).toBe(false);
+  });
+
+  it('produces exactly the same data as the XLSX export', () => {
+    const fromHtml = mt5ReportImporter.parse(htmlSample, options);
+    const fromXlsx = mt5ReportImporter.parse(sample, options);
+    expect(fromHtml).toEqual(fromXlsx);
+    expect(JSON.stringify(fromHtml)).not.toContain('Demo Trader');
   });
 });
 

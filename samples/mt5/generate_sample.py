@@ -1,4 +1,4 @@
-"""Generates samples/mt5/ReportHistory-sample.xlsx: a fully synthetic MT5 Trade History Report.
+"""Generates samples/mt5/ReportHistory-sample.xlsx and .html: a fully synthetic MT5 Trade History Report.
 
 Reproduces the layout of a real MT5 export (header block, Positions / Orders / Deals sections,
 balance block, Results) with invented account, names and prices. Requires: pip install openpyxl
@@ -10,6 +10,8 @@ from pathlib import Path
 from openpyxl import Workbook
 
 OUT = Path(__file__).with_name("ReportHistory-sample.xlsx")
+OUT_HTML = Path(__file__).with_name("ReportHistory-sample.html")
+RECORDED = []  # (section, {column: value}) for the HTML version
 
 # (position, symbol, type, volume, open time, open price, sl, tp, close time, close price, commission, swap, profit)
 POSITIONS = [
@@ -30,9 +32,15 @@ ws.title = "Sheet1"
 row = 1
 
 
+section_name = ""
+
+
 def put(values, cols="ABCDEFGHIJKLMNOP"):
     """Writes {column letter: value} into the current row and advances."""
-    global row
+    global row, section_name
+    if list(values) == ["A"] and values["A"] in ("Positions", "Orders", "Deals", "Results"):
+        section_name = values["A"]
+    RECORDED.append((section_name, dict(values)))
     for col, value in values.items():
         assert col in cols
         if value is not None:
@@ -92,6 +100,7 @@ put({"A": "Credit Facility:", "D": 0.0, "G": "Margin:", "J": 0.0})
 put({"A": "Floating P/L:", "D": 0.0, "G": "Margin Level:", "J": 0.0})
 put({"A": "Equity:", "D": balance})
 row += 2
+RECORDED.append(("", {}))
 
 results = [p[10] + p[11] + p[12] for p in POSITIONS]
 net = round(sum(results), 2)
@@ -104,3 +113,42 @@ put({"A": "Total Trades:", "D": float(len(results)), "E": "Short Trades (won %):
 
 wb.save(OUT)
 print(f"wrote {OUT}: positions={len(POSITIONS)} net={net} balance={balance}")
+
+
+def html_value(value):
+    if isinstance(value, float):
+        text = f"{value:,.2f}" if abs(value) >= 1000 and value == round(value, 2) else repr(value)
+        return text.replace(",", " ")
+    return "" if value is None else str(value)
+
+
+def render_html():
+    out = ['<!DOCTYPE html PUBLIC "-//W3C//DTD HTML 4.01 Transitional//EN">',
+           "<html><head><title>10000001: Demo Trader - Trade History Report</title>",
+           '<style type="text/css"><!-- .hidden { display: none; } //--></style></head>',
+           '<body><div align="center"><table cellspacing="1" cellpadding="3" border="0">']
+    for section, values in RECORDED:
+        if values.get("A") == "Trade History Report":
+            out.append('<tr align="center"><td colspan="14"><div style="font: 14pt Tahoma"><b>Trade History Report</b><br></div></td></tr>')
+        elif section == "" and "A" in values and str(values["A"]).endswith(":") and "D" in values and len(values) == 2:
+            out.append(f'<tr align="left"><th colspan="4" nowrap align="right">{values["A"]}</th>'
+                       f'<th colspan="10" nowrap align="left"><b>{html_value(values["D"])}</b></th></tr>')
+        elif list(values) == ["A"] and values["A"] == section:
+            out.append(f'<tr align="center"><th colspan="14" style="height: 25px"><div><b>{section}</b></div></th></tr>')
+        else:
+            is_data = isinstance(values.get("A"), str) and values["A"][:2] == "20"
+            cells = []
+            for col in "ABCDEFGHIJKLMN":
+                cells.append(f"<td>{html_value(values.get(col))}</td>")
+                if is_data and section == "Positions" and col == "D":
+                    cells.append('<td class="hidden" colspan="8"></td>')
+                if is_data and section == "Deals" and col == "H":
+                    cells.append('<td class="hidden"></td>')
+            out.append('<tr bgcolor="#FFFFFF" align="right">' + "".join(cells) + "</tr>")
+    out.append("</table></div></body></html>")
+    # MetaTrader writes its HTML reports as UTF-16 LE with a BOM.
+    OUT_HTML.write_bytes(b"\xff\xfe" + "\n".join(out).encode("utf-16-le"))
+
+
+render_html()
+print(f"wrote {OUT_HTML}")

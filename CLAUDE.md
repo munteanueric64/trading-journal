@@ -84,5 +84,11 @@ Time,Action,Quantity,Price,Commission,Fill Id`. Time like `09/15/2026 18:39:18.8
   the starting balance, later ones become ledger entries. `Results` figures are kept as
   `reported` and the importer warns if positions don't add up. The `Name:` row (account
   holder) is never read. `S / L` is the _last_ stop, so it is not used as the initial stop.
+- **MT5 HTML report:** same layout as the XLSX, written as UTF-16 LE; data rows contain
+  hidden filler cells (`class="hidden"`, Positions `colspan="8"`, Deals one cell) that must
+  be skipped; numbers use a space as thousands separator (`5 182.69`); all cells are text.
+  `readHtmlTableGrid` turns it into the same grid as the XLSX, so one parser serves both.
+- **FivePercent (The5ers) MT5 server time:** observed UTC+2 in December 2026. Whether the
+  summer offset follows EU or US DST is not verified yet.
 - **Verification habit:** every importer has an end-to-end test (sample → DB → trades →
   balance) whose expected values are computed independently from the sample.
