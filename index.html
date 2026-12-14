@@ -3,21 +3,21 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Jurnal de trading – The5ers High Stakes</title>
+<title>Jurnal de trading – prop firms</title>
 <style>
   :root {
     --page: #f9f9f9; --surface: #ffffff; --ink: #191919; --ink2: #666666;
     --grid: #e7e7e7; --axis: #c2c2c2; --line: #e2e2e2;
     --series: #257de0; --good: #0aac23; --good-text: #006c10;
     --warn: #fbb315; --serious: #f18a59; --critical: #dc3c3d;
-    --chip-good: #e6f6e8; --chip-warn: #fff4d6; --chip-bad: #fde8e8;
+    --chip-good: #e6f6e8; --chip-warn: #fff4d6; --chip-bad: #fde8e8; --chip-info: #e6f0fc;
   }
   @media (prefers-color-scheme: dark) {
     :root {
       --page: #0b0b0b; --surface: #191919; --ink: #efefef; --ink2: #9c9c9c;
       --grid: #303030; --axis: #474747; --line: #2c2c2c;
       --series: #338ced; --good: #0aac23; --good-text: #53c556;
-      --chip-good: #12301a; --chip-warn: #3a2f0f; --chip-bad: #3d1616;
+      --chip-good: #12301a; --chip-warn: #3a2f0f; --chip-bad: #3d1616; --chip-info: #102a48;
     }
   }
   * { box-sizing: border-box; }
@@ -41,10 +41,11 @@
   .tile .sub { color: var(--ink2); font-size: 12px; }
   .bar { height: 8px; border-radius: 4px; background: var(--grid); overflow: hidden; margin-top: 8px; }
   .bar > div { height: 100%; border-radius: 4px; background: var(--series); }
-  .chip { display: inline-flex; align-items: center; gap: 4px; padding: 1px 8px; border-radius: 999px; font-size: 12px; font-weight: 600; }
+  .chip { display: inline-flex; align-items: center; gap: 4px; padding: 1px 8px; border-radius: 999px; font-size: 12px; font-weight: 600; white-space: nowrap; }
   .chip.ok { background: var(--chip-good); color: var(--good-text); }
   .chip.warn { background: var(--chip-warn); color: var(--ink); }
   .chip.bad { background: var(--chip-bad); color: var(--critical); }
+  .chip.info { background: var(--chip-info); color: var(--series); }
   .alerts > div { padding: 10px 12px; border-radius: 8px; margin-bottom: 8px; border-left: 4px solid; }
   .alerts .bad { background: var(--chip-bad); border-color: var(--critical); }
   .alerts .warn { background: var(--chip-warn); border-color: var(--warn); }
@@ -64,8 +65,8 @@
   button.btn { font: inherit; padding: 7px 14px; border-radius: 6px; border: 1px solid var(--axis);
                background: var(--surface); color: var(--ink); cursor: pointer; }
   button.primary { background: var(--series); border-color: var(--series); color: #fff; font-weight: 600; }
-  button.danger { color: var(--critical); }
   button.link { background: none; border: none; color: var(--series); cursor: pointer; padding: 0 4px; font: inherit; }
+  button.link.danger { color: var(--critical); }
   .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
   .muted { color: var(--ink2); font-size: 12px; }
   .chart-wrap { position: relative; }
@@ -73,8 +74,11 @@
   .tooltip { position: absolute; pointer-events: none; background: var(--surface); border: 1px solid var(--axis);
              border-radius: 6px; padding: 6px 9px; font-size: 12px; box-shadow: 0 2px 8px rgba(0,0,0,.12);
              display: none; white-space: nowrap; }
+  .legend { display: flex; gap: 16px; flex-wrap: wrap; font-size: 12px; color: var(--ink2); margin-bottom: 6px; }
+  .legend i { display: inline-block; width: 18px; height: 0; border-top: 2px solid; vertical-align: middle; margin-right: 6px; }
   .scroll { overflow-x: auto; }
   .src { font-size: 11px; }
+  [hidden] { display: none !important; }
 </style>
 </head>
 <body>
@@ -100,11 +104,12 @@
   <div class="grid" id="tiles"></div>
   <div class="card" style="margin-top:16px">
     <h2>Evoluția balanței (trade-uri închise)</h2>
+    <div class="legend" id="legend"></div>
     <div class="chart-wrap" id="chartWrap">
       <svg id="chart" role="img" aria-label="Evoluția balanței după fiecare trade închis"></svg>
       <div class="tooltip" id="tooltip"></div>
     </div>
-    <p class="muted">Graficul arată doar balanța realizată. Echitatea cu pozițiile deschise poate coborî mai jos în timpul zilei. Limitele The5ers se aplică pe echitate, deci verifică și panoul din contul The5ers.</p>
+    <p class="muted" id="chartNote"></p>
   </div>
   <div class="card">
     <h2>Statistici</h2>
@@ -118,17 +123,17 @@
     <h2 id="tradeFormTitle">Adaugă trade</h2>
     <form class="fields" id="tradeForm">
       <input type="hidden" name="id">
-      <label>Deschidere (ora serverului MT5)<input type="datetime-local" name="openTime" required></label>
-      <label>Închidere (ora serverului MT5)<input type="datetime-local" name="closeTime" required></label>
-      <label>Instrument<input name="symbol" required placeholder="EURUSD" list="symbols"></label>
-      <label>Direcție<select name="side"><option value="buy">Buy</option><option value="sell">Sell</option></select></label>
-      <label>Loturi<input type="number" step="0.01" min="0" name="lots" required></label>
+      <label><span data-timelbl>Deschidere</span><input type="datetime-local" name="openTime" required></label>
+      <label><span data-timelbl>Închidere</span><input type="datetime-local" name="closeTime" required></label>
+      <label>Instrument<input name="symbol" required placeholder="EURUSD / MNQ" list="symbols"></label>
+      <label>Direcție<select name="side"><option value="buy">Buy / Long</option><option value="sell">Sell / Short</option></select></label>
+      <label><span id="lotsLbl">Loturi</span><input type="number" step="0.01" min="0" name="lots" required></label>
       <label>Preț intrare<input type="number" step="any" name="entry"></label>
       <label>Preț ieșire<input type="number" step="any" name="exit"></label>
       <label>Stop loss<input type="number" step="any" name="sl"></label>
       <label>Take profit<input type="number" step="any" name="tp"></label>
-      <label>Profit ($, ca în MT5)<input type="number" step="0.01" name="profit" required></label>
-      <label>Comision ($, negativ)<input type="number" step="0.01" name="commission" value="0"></label>
+      <label>Profit brut ($)<input type="number" step="0.01" name="profit" required></label>
+      <label>Comision / fee ($, negativ)<input type="number" step="0.01" name="commission" value="0"></label>
       <label>Swap ($)<input type="number" step="0.01" name="swap" value="0"></label>
       <label>Risc planificat la SL ($)<input type="number" step="0.01" min="0" name="risk" placeholder="pentru calcul R"></label>
       <label>Setup / strategie<input name="setup" list="setups"></label>
@@ -137,7 +142,7 @@
       <div class="row wide">
         <button class="btn primary" type="submit">Salvează trade</button>
         <button class="btn" type="button" id="tradeCancel">Golește formularul</button>
-        <span class="muted">Folosește ora din MT5, adică ora serverului. Ziua de tranzacționare se stabilește după ora de închidere.</span>
+        <span class="muted" id="timeHint"></span>
       </div>
     </form>
     <datalist id="symbols"></datalist><datalist id="setups"></datalist>
@@ -150,7 +155,7 @@
 
 <!-- ======================= ZILE ======================= -->
 <section class="tab" id="tab-days">
-  <div class="card">
+  <div class="card" id="equityCard">
     <h2>Echitate la închiderea zilei (opțional, dar important)</h2>
     <p class="muted">Dacă ții poziții deschise peste noapte, notează echitatea din MT5 la 23:59, ora serverului. The5ers calculează limita zilnică din valoarea mai mare dintre balanța și echitatea de la închiderea zilei precedente. Fără această valoare, jurnalul calculează doar din balanță și poate supraestima spațiul rămas.</p>
     <form class="row" id="equityForm">
@@ -162,37 +167,50 @@
   <div class="card">
     <h2>Rezumat pe zile</h2>
     <div class="scroll"><table id="daysTable"></table></div>
-    <p class="muted">„Zi profitabilă” folosește interpretarea prudentă: (valoarea mai mică dintre balanța și echitatea de la închidere) minus balanța zilei precedente, cel puțin 0,5% din balanța inițială. Sursele dau această definiție exactă doar pentru Pro Growth, așa că pentru High Stakes verifică regula pe the5ers.com.</p>
+    <p class="muted" id="daysNote"></p>
   </div>
 </section>
 
 <!-- ======================= CALCULATOR ======================= -->
 <section class="tab" id="tab-calc">
   <div class="card">
-    <h2>Calculator de lot</h2>
+    <h2>Calculator de lot / contracte</h2>
     <form class="fields" id="calcForm" onsubmit="return false">
       <label>Instrument (presetare)
         <select name="preset">
-          <option value="100000">Forex cu USD la final (EURUSD, GBPUSD…) – 100.000</option>
-          <option value="100">XAUUSD – 100 oz/lot</option>
+          <optgroup label="Forex / CFD (loturi)">
+            <option value="100000|0.01">Forex cu USD la final (EURUSD, GBPUSD…)</option>
+            <option value="100|0.01">XAUUSD (100 oz/lot)</option>
+          </optgroup>
+          <optgroup label="Futures CME (contracte)">
+            <option value="5|1">MES – Micro E-mini S&amp;P 500 ($5/punct)</option>
+            <option value="50|1">ES – E-mini S&amp;P 500 ($50/punct)</option>
+            <option value="2|1">MNQ – Micro E-mini Nasdaq ($2/punct)</option>
+            <option value="20|1">NQ – E-mini Nasdaq ($20/punct)</option>
+            <option value="10|1">MGC – Micro Gold ($10 / $1)</option>
+            <option value="100|1">GC – Gold ($100 / $1)</option>
+            <option value="100|1">MCL – Micro Crude ($100 / $1)</option>
+            <option value="1000|1">CL – Crude Oil ($1.000 / $1)</option>
+          </optgroup>
           <option value="custom">Altul – introduc valoarea manual</option>
         </select>
       </label>
-      <label>$ pentru o mișcare de 1,0 a prețului, la 1 lot<input type="number" step="any" name="valuePerUnit" value="100000"></label>
-      <label>Risc pe trade (% din balanța inițială)<input type="number" step="0.05" name="riskPct" value="0.5"></label>
-      <label>Distanța SL (în preț, de ex. 0.0020 sau 4.50)<input type="number" step="any" name="slDist" value="0.0020"></label>
+      <label>$ pentru o mișcare de 1,0 a prețului, la 1 lot / contract<input type="number" step="any" name="valuePerUnit" value="100000"></label>
+      <label>Pas minim (0.01 loturi sau 1 contract)<input type="number" step="any" name="stepSize" value="0.01"></label>
+      <label>Risc pe trade ($)<input type="number" step="1" name="riskUsd" value="25"></label>
+      <label>Distanța SL (în preț, de ex. 0.0020, 4.50 sau 20 puncte)<input type="number" step="any" name="slDist" value="0.0020"></label>
     </form>
     <div class="grid" id="calcOut" style="margin-top:14px"></div>
-    <p class="muted">Pentru alte instrumente (JPY, indici, CFD-uri) verifică valoarea contractului în MT5: clic dreapta pe simbol → Specificație. Loturile se rotunjesc în jos la 0,01. Comisionul și spread-ul nu sunt incluse.</p>
+    <p class="muted">Verifică valoarea contractului în platformă (MT5: clic dreapta pe simbol → Specificație; futures: specificațiile CME). Comisionul și slippage-ul nu sunt incluse.</p>
   </div>
 </section>
 
 <!-- ======================= REGULI ======================= -->
 <section class="tab" id="tab-rules">
   <div class="card">
-    <h2>Regulile The5ers High Stakes, aplicate contului selectat</h2>
+    <h2 id="rulesTitle">Reguli</h2>
     <div class="scroll"><table id="rulesTable"></table></div>
-    <p class="muted src">Surse: tradeventure.app („The5ers Rules Explained”, cu reguli verificate pe the5ers.com în septembrie 2026) și lunefi.com („The5ers complete guide”, sursă secundară). Articolul velotrade.com descrie regulile Velotrade și principii generale, nu The5ers. Regulile se schimbă des: verifică pagina oficială the5ers.com înainte să te bazezi pe ele.</p>
+    <p class="muted src" id="rulesSrc"></p>
   </div>
 </section>
 
@@ -202,21 +220,35 @@
     <h2>Cont nou sau editare cont</h2>
     <form class="fields" id="accountForm">
       <input type="hidden" name="id">
+      <label>Firmă / program
+        <select name="firm">
+          <option value="the5ers">The5ers High Stakes (forex/CFD)</option>
+          <option value="lucidflex">LucidFlex (futures)</option>
+        </select>
+      </label>
       <label>Nume<input name="name" required value="High Stakes 5K – Faza 1"></label>
-      <label>Versiune program
+      <label>Etapă<select name="phase"></select></label>
+      <label data-firm="the5ers">Țintă de profit
         <select name="version">
-          <option value="classic">Țintă 8% / 5% (ca în panoul tău The5ers)</option>
-          <option value="new">Țintă 10% / 5%</option>
+          <option value="classic">8% / 5% (ca în panoul tău The5ers)</option>
+          <option value="new">10% / 5%</option>
         </select>
       </label>
-      <label>Etapă
-        <select name="phase">
-          <option value="1">Faza 1</option>
-          <option value="2">Faza 2</option>
-          <option value="funded">Finanțat</option>
+      <label data-firm="the5ers">Balanță inițială ($)<input type="number" step="0.01" name="initial" value="5000"></label>
+      <label data-firm="lucidflex" hidden>Mărime cont
+        <select name="size">
+          <option value="25000">25K</option><option value="50000">50K</option>
+          <option value="100000">100K</option><option value="150000">150K</option>
         </select>
       </label>
-      <label>Balanță inițială ($)<input type="number" step="0.01" name="initial" value="5000" required></label>
+      <label data-firm="lucidflex" hidden>Limită zilnică de pierdere ($, 0 = fără)<input type="number" step="1" min="0" name="dll" value="600"></label>
+      <label data-firm="lucidflex" hidden>Regula de consistență (evaluare)
+        <select name="consistency">
+          <option value="0.4">40% (standard)</option>
+          <option value="0.5">50% (add-on la cumpărare)</option>
+        </select>
+      </label>
+      <label data-firm="lucidflex" hidden>Zile minime de tranzacționare (evaluare)<input type="number" step="1" min="0" name="minDays" value="3"></label>
       <label>Data înregistrării / activării<input type="date" name="registeredAt" required></label>
       <div class="row wide">
         <button class="btn primary" type="submit">Salvează contul</button>
@@ -226,7 +258,7 @@
   </div>
   <div class="card">
     <h2>Conturi</h2>
-    <table id="accountsTable"></table>
+    <div class="scroll"><table id="accountsTable"></table></div>
   </div>
   <div class="card">
     <h2>Backup</h2>
@@ -242,32 +274,49 @@
 
 <script>
 /* =====================================================================
-   REGULI – The5ers High Stakes. Toate valorile sunt aici; dacă The5ers
-   le schimbă, modifică doar acest obiect.
-   status: "oficial" = declarat de The5ers, după tradeventure.app
-           "secundar" = doar din surse independente
-           "neclar" = surse contradictorii sau regulă nedeclarată
+   REGULI PE FIRME. Toate valorile sunt aici; dacă o firmă le schimbă,
+   modifică doar acest obiect.
    ===================================================================== */
-const RULES = {
-  serverUtcOffsetHours: 3,          // 00:00 ora serverului = UTC+3
-  targets: { new: { 1: 0.10, 2: 0.05 }, classic: { 1: 0.08, 2: 0.05 } },
-  dailyLossPct: 0.05,               // 5% din max(balanța, echitatea) de la închiderea zilei precedente
-  maxLossPct: 0.10,                 // 10% din balanța inițială, prag fix
-  minProfitableDays: 3,             // pe fiecare fază
-  profitableDayPct: 0.005,          // 0,5% din balanța inițială
-  inactivityDays: 30,               // zile consecutive fără activitate, numărate de la înregistrare
-  newsWindowMinutes: 2,             // fără execuții cu 2 minute înainte și după știrile cu impact mare
-  leverage: "1:100",
-  warnAtFractionUsed: 0.6           // avertizare când ai folosit 60% din limita zilnică
+const FIRMS = {
+  the5ers: {
+    label: "The5ers High Stakes",
+    phases: { "1": "Faza 1", "2": "Faza 2", funded: "Finanțat" },
+    serverUtcOffsetHours: 3,          // 00:00 ora serverului = UTC+3
+    targets: { new: { 1: 0.10, 2: 0.05 }, classic: { 1: 0.08, 2: 0.05 } },
+    dailyLossPct: 0.05,               // 5% din max(balanța, echitatea) de la închiderea zilei precedente
+    maxLossPct: 0.10,                 // 10% din balanța inițială, prag fix
+    minProfitableDays: 3,
+    profitableDayPct: 0.005,          // 0,5% din balanța inițială
+    inactivityDays: 30,               // zile întregi de la ultimul trade
+    newsWindowMinutes: 2,
+  },
+  lucidflex: {
+    label: "LucidFlex",
+    phases: { eval: "Evaluare", funded: "Finanțat" },
+    // target = ținta de profit; mll = Max Loss Limit (trailing EOD); maxMinis = contracte mini (10 micro = 1 mini)
+    sizes: {
+      25000:  { target: 1250, mll: 1000, maxMinis: 2 },
+      50000:  { target: 3000, mll: 2000, maxMinis: 4 },
+      100000: { target: 6000, mll: 3000, maxMinis: 6 },
+      150000: { target: 9000, mll: 4500, maxMinis: 10 },
+    },
+    inactivityDays: 30,               // contul e șters dacă nu are P&L net de minim $1 în 30 de zile calendaristice
+    inactivityMinPnl: 1,
+    microRoots: ["MES", "MNQ", "MYM", "M2K", "MGC", "MCL", "MSI", "SIL", "MHG", "M6E", "M6B", "M6A", "MBT", "MET", "MNG"],
+  },
 };
+const WARN_AT = 0.6;                  // avertizare la 60% din limita zilnică folosită
 
 /* ======================= STOCARE ======================= */
 const KEY = "tj-the5ers-v1";
 let db = load();
 function load() {
-  try { const d = JSON.parse(localStorage.getItem(KEY)); if (d && d.accounts) return d; } catch (e) {}
+  try {
+    const d = JSON.parse(localStorage.getItem(KEY));
+    if (d && d.accounts) { d.accounts.forEach(a => { a.firm = a.firm || "the5ers"; }); d.equity = d.equity || []; return d; }
+  } catch (e) {}
   const id = uid();
-  return { accounts: [{ id, name: "High Stakes 5K – Faza 1", version: "classic", phase: "1", initial: 5000,
+  return { accounts: [{ id, firm: "the5ers", name: "High Stakes 5K – Faza 1", version: "classic", phase: "1", initial: 5000,
            registeredAt: serverToday() }], trades: [], equity: [], currentId: id };
 }
 function save() { localStorage.setItem(KEY, JSON.stringify(db)); }
@@ -279,141 +328,186 @@ const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&l
 const fmt = (n, d = 2) => (n ?? 0).toLocaleString("ro-RO", { minimumFractionDigits: d, maximumFractionDigits: d });
 const money = n => (n < 0 ? "−" : "") + "$" + fmt(Math.abs(n));
 const signed = n => (n > 0 ? "+" : n < 0 ? "−" : "") + "$" + fmt(Math.abs(n));
-const pct = n => fmt(n * 100, 1) + "%";
+const pct = n => (n < 0 ? "−" : "") + fmt(Math.abs(n) * 100, 1) + "%";
 const num = v => (v === "" || v == null || isNaN(+v)) ? null : +v;
-function serverNow() { return new Date(Date.now() + RULES.serverUtcOffsetHours * 3600e3); }
+function serverNow() { return new Date(Date.now() + FIRMS.the5ers.serverUtcOffsetHours * 3600e3); }
 function serverToday() { return serverNow().toISOString().slice(0, 10); }
+// Ora locală a browserului, ca string „AAAA-LL-ZZTHH:MM”
+function localNowStr() { const d = new Date(); return new Date(d - d.getTimezoneOffset() * 60e3).toISOString().slice(0, 16); }
+function nowStr(a) { return a.firm === "the5ers" ? serverNow().toISOString().slice(0, 16) : localNowStr(); }
+function todayFor(a) { return nowStr(a).slice(0, 10); }
 function daysBetween(a, b) { return Math.floor((Date.parse(b) - Date.parse(a)) / 86400e3); }
 function net(t) { return (+t.profit || 0) + (+t.commission || 0) + (+t.swap || 0); }
 function acct() { return db.accounts.find(a => a.id === db.currentId) || db.accounts[0]; }
 function acctTrades(a) {
   return db.trades.filter(t => t.accountId === a.id).sort((x, y) => x.closeTime.localeCompare(y.closeTime));
 }
-function phaseLabel(a) { return a.phase === "funded" ? "Finanțat" : "Faza " + a.phase; }
+function phaseLabel(a) { return FIRMS[a.firm].phases[a.phase] || a.phase; }
+function isMicro(sym) { const s = String(sym).toUpperCase(); return FIRMS.lucidflex.microRoots.some(r => s.startsWith(r)); }
 
-/* ======================= MOTOR DE REGULI ======================= */
-function compute(a) {
-  const trades = acctTrades(a);
-  const initial = +a.initial;
+/* ======================= MOTOR DE REGULI: THE5ERS ======================= */
+function compute5ers(a) {
+  const F = FIRMS.the5ers, trades = acctTrades(a), initial = +a.initial;
   const eqMap = Object.fromEntries(db.equity.filter(e => e.accountId === a.id).map(e => [e.date, +e.equity]));
-  const maxFloor = initial * (1 - RULES.maxLossPct);
-  const target = a.phase === "funded" ? null : RULES.targets[a.version][a.phase];
+  const maxFloor = initial * (1 - F.maxLossPct);
+  const target = a.phase === "funded" ? null : F.targets[a.version || "classic"][a.phase];
+  const today = todayFor(a);
+  const dayKeys = [...new Set([...trades.map(t => t.closeTime.slice(0, 10)), ...Object.keys(eqMap), today])].sort();
 
-  // Grupare pe zile, după ora de închidere (ora serverului)
-  const dayKeys = [...new Set([...trades.map(t => t.closeTime.slice(0, 10)), ...Object.keys(eqMap)])].sort();
-  const today = serverToday();
-  if (!dayKeys.includes(today)) dayKeys.push(today);
-  dayKeys.sort();
-
-  let balance = initial, minBalanceEver = initial;
-  const days = [], points = [{ x: 0, bal: initial, label: "Start", date: a.registeredAt }];
-  let lastEqDate = null, lastEqVal = null;
-  let breachDaily = null, breachMax = null;
-
+  let balance = initial, lastEqVal = null, breachDaily = null, breachMax = null;
+  const days = [], points = [{ bal: initial, floor: maxFloor, label: "Start", date: a.registeredAt }];
   for (const d of dayKeys) {
     const prevBalance = balance;
-    // Echitatea de referință: ultima echitate notată înaintea zilei d, dacă după ea nu s-a mai închis niciun trade
-    const prevEq = lastEqDate !== null ? lastEqVal : null;
-    const ref = Math.max(prevBalance, prevEq ?? -Infinity);
-    const limit = ref * RULES.dailyLossPct;
-    const floor = Math.max(ref - limit, maxFloor);
+    const ref = Math.max(prevBalance, lastEqVal ?? -Infinity);
+    const limit = ref * F.dailyLossPct, dayFloor = ref - limit;
     const dayTrades = trades.filter(t => t.closeTime.slice(0, 10) === d);
     let minIntraday = balance;
     for (const t of dayTrades) {
-      balance += net(t);
-      minIntraday = Math.min(minIntraday, balance);
-      minBalanceEver = Math.min(minBalanceEver, balance);
-      points.push({ x: points.length, bal: balance, label: t.symbol + " " + signed(net(t)), date: t.closeTime.replace("T", " ") });
+      balance += net(t); minIntraday = Math.min(minIntraday, balance);
+      points.push({ bal: balance, floor: maxFloor, label: t.symbol + " " + signed(net(t)), date: t.closeTime.replace("T", " ") });
     }
-    const pnl = balance - prevBalance;
     const eodEq = eqMap[d] ?? null;
     const measure = eodEq !== null ? Math.min(balance, eodEq) : balance;
-    const profitable = measure - prevBalance >= initial * RULES.profitableDayPct;
-    const dailyBreach = minIntraday < ref - limit || (eodEq !== null && eodEq < ref - limit);
+    const profitable = measure - prevBalance >= initial * F.profitableDayPct;
+    const dailyBreach = minIntraday < dayFloor || (eodEq !== null && eodEq < dayFloor);
     if (dailyBreach && !breachDaily) breachDaily = d;
     if ((minIntraday < maxFloor || (eodEq !== null && eodEq < maxFloor)) && !breachMax) breachMax = d;
-    days.push({ date: d, prevBalance, ref, limit, floor, pnl, balance, eodEq, profitable,
+    days.push({ date: d, start: prevBalance, ref, dayFloor, limit, pnl: balance - prevBalance, balance, eodEq, profitable,
                 trades: dayTrades.length, dailyBreach, usedFrac: Math.max(0, ref - minIntraday) / limit, isToday: d === today });
-    // reține echitatea notată doar ca referință pentru ziua următoare
-    if (eodEq !== null) { lastEqDate = d; lastEqVal = eodEq; } else if (dayTrades.length) { lastEqDate = null; lastEqVal = null; }
+    if (eodEq !== null) lastEqVal = eodEq; else if (dayTrades.length) lastEqVal = null;
   }
-
   const todayRow = days.find(x => x.isToday);
-  const profitableDays = days.filter(x => x.profitable && x.date <= today).length;
-  const gain = balance - initial;
-  const targetAmt = target !== null ? initial * target : null;
-
-  // Inactivitate: de la înregistrare sau de la ultimul trade deschis/închis
-  // Se numără zilele întregi (perioade de 24h) scurse de la ultimul trade, ca în panoul The5ers
   const lastTs = trades.reduce((m, t) => [m, t.openTime, t.closeTime].sort().pop(), a.registeredAt + "T00:00");
-  const lastActivity = lastTs.replace("T", " ");
   const inactiveDays = Math.max(0, Math.floor((serverNow() - Date.parse(lastTs + ":00Z")) / 86400e3));
-
-  return { a, trades, initial, balance, gain, target, targetAmt, maxFloor, minBalanceEver, days, todayRow,
-           profitableDays, breachDaily, breachMax, points, lastActivity, inactiveDays,
+  return { a, firm: "the5ers", trades, initial, balance, gain: balance - initial, target,
+           targetAmt: target !== null ? initial * target : null, maxFloor, days, todayRow,
+           profitableDays: days.filter(x => x.profitable && x.date <= today).length, breachDaily, breachMax, points,
+           lastActivity: lastTs.replace("T", " "), inactiveDays, inactivityLimit: F.inactivityDays,
            newsFlags: trades.filter(t => t.news) };
 }
 
+/* ======================= MOTOR DE REGULI: LUCIDFLEX ======================= */
+function computeLucid(a) {
+  const F = FIRMS.lucidflex, trades = acctTrades(a), initial = +a.initial;
+  const sz = F.sizes[initial] || F.sizes[25000];
+  const dll = +a.dll || 0, isEval = a.phase === "eval";
+  const cons = +a.consistency || 0.4, minDays = +a.minDays || 0;
+  const today = todayFor(a);
+  const dayKeys = [...new Set([...trades.map(t => t.closeTime.slice(0, 10)), today])].sort();
+
+  let balance = initial, highEOD = initial, breachMll = null, breachDll = null;
+  const days = [], points = [{ bal: initial, floor: initial - sz.mll, label: "Start", date: a.registeredAt }];
+  for (const d of dayKeys) {
+    const start = balance, mllLevel = highEOD - sz.mll, dllLevel = dll ? start - dll : null;
+    const dayTrades = trades.filter(t => t.closeTime.slice(0, 10) === d);
+    let minIntraday = balance;
+    for (const t of dayTrades) {
+      balance += net(t); minIntraday = Math.min(minIntraday, balance);
+      points.push({ bal: balance, floor: mllLevel, label: t.symbol + " " + signed(net(t)), date: t.closeTime.replace("T", " ") });
+    }
+    const mllBreach = minIntraday <= mllLevel;
+    const dllBreach = dllLevel !== null && minIntraday <= dllLevel;
+    if (mllBreach && !breachMll) breachMll = d;
+    if (dllBreach && !breachDll) breachDll = d;
+    days.push({ date: d, start, mllLevel, dllLevel, pnl: balance - start, balance, trades: dayTrades.length,
+                mllBreach, dllBreach, usedFrac: dll ? Math.max(0, start - minIntraday) / dll : null, isToday: d === today });
+    highEOD = Math.max(highEOD, balance);  // MLL urcă doar cu balanța maximă de la închiderea zilei
+  }
+  const todayRow = days.find(x => x.isToday);
+  const traded = days.filter(x => x.trades > 0);
+  const gain = balance - initial;
+  const bestDay = traded.reduce((m, x) => Math.max(m, x.pnl), 0);
+  const consShare = gain > 0 ? bestDay / gain : null;
+  const requiredProfit = isEval ? Math.max(sz.target, bestDay / cons) : null;
+  // Inactivitate: ultima zi cu P&L net de cel puțin $1 (în plus sau în minus)
+  const lastPnlDay = [...traded].reverse().find(x => Math.abs(x.pnl) >= F.inactivityMinPnl);
+  const lastActivity = lastPnlDay ? lastPnlDay.date : a.registeredAt;
+  const contractFlags = trades.filter(t => (isMicro(t.symbol) ? +t.lots / 10 : +t.lots) > sz.maxMinis);
+  const overnight = trades.filter(t => t.openTime.slice(0, 10) !== t.closeTime.slice(0, 10));
+  return { a, firm: "lucidflex", trades, initial, balance, gain, sz, dll, isEval, cons, minDays,
+           targetAmt: isEval ? sz.target : null, requiredProfit, bestDay, consShare,
+           mllNow: highEOD - sz.mll, highEOD, days, todayRow, tradingDays: traded.length,
+           breachMll, breachDll, points, lastActivity, inactiveDays: daysBetween(lastActivity, today),
+           inactivityLimit: F.inactivityDays, contractFlags, overnight, newsFlags: trades.filter(t => t.news) };
+}
+function compute(a) { return a.firm === "lucidflex" ? computeLucid(a) : compute5ers(a); }
+
 /* ======================= RANDARE ======================= */
 function render() {
-  const sel = $("#accountSelect");
-  sel.innerHTML = db.accounts.map(a => `<option value="${a.id}" ${a.id === db.currentId ? "selected" : ""}>${esc(a.name)}</option>`).join("");
+  $("#accountSelect").innerHTML = db.accounts.map(a => `<option value="${a.id}" ${a.id === db.currentId ? "selected" : ""}>${esc(a.name)}</option>`).join("");
   const c = compute(acct());
-  renderDashboard(c); renderTrades(c); renderDays(c); renderRules(c); renderAccounts(); renderCalc(c); renderLists();
+  renderDashboard(c); renderTrades(c); renderDays(c); renderRules(c); renderAccounts(); renderCalc(c); renderLists(); renderFormHints(c);
+}
+
+function tile(lbl, val, sub, frac, warn) {
+  const f = frac == null ? null : Math.max(0, Math.min(1, frac));
+  const bar = f == null ? "" : `<div class="bar" role="progressbar" aria-valuenow="${Math.round(f * 100)}" aria-valuemin="0" aria-valuemax="100"><div style="width:${Math.round(f * 100)}%;${warn ? "background:var(--serious)" : ""}"></div></div>`;
+  return `<div class="tile"><div class="lbl">${esc(lbl)}</div><div class="val">${esc(val)}</div><div class="sub">${esc(sub)}</div>${bar}</div>`;
 }
 
 function renderDashboard(c) {
-  const t = c.todayRow, alerts = [];
-  if (c.breachMax) alerts.push(["bad", `Pierderea maximă de 10% a fost depășită (balanța a coborât sub ${money(c.maxFloor)}) în ${c.breachMax}. Conform regulilor, contul este închis.`]);
-  if (c.breachDaily) alerts.push(["bad", `Limita zilnică de 5% a fost depășită în ${c.breachDaily}. La High Stakes contul se închide imediat, fără recuperare.`]);
-  if (!c.breachDaily && t && t.usedFrac >= RULES.warnAtFractionUsed) alerts.push(["warn", `Azi ai folosit ${pct(t.usedFrac)} din limita zilnică. Ia în calcul să te oprești.`]);
-  const left = RULES.inactivityDays - c.inactiveDays;
-  if (left <= 7) alerts.push([left <= 0 ? "bad" : "warn", `Inactivitate: ${c.inactiveDays} zile fără niciun trade (ultima activitate: ${c.lastActivity}). Contul expiră după ${RULES.inactivityDays} de zile consecutive.`]);
-  if (c.newsFlags.length) alerts.push(["warn", `${c.newsFlags.length} trade-uri sunt marcate ca executate în fereastra de ±2 minute de o știre cu impact mare. Pe High Stakes asta nu e permis.`]);
-  const doneTarget = c.targetAmt !== null && c.gain >= c.targetAmt;
-  const doneDays = c.profitableDays >= RULES.minProfitableDays;
-  if (doneTarget && doneDays && !c.breachDaily && !c.breachMax) alerts.push(["ok", `Ținta fazei și cele ${RULES.minProfitableDays} zile profitabile par îndeplinite. Confirmă în panoul The5ers.`]);
-  $("#alerts").innerHTML = alerts.map(([k, m]) => `<div class="${k}">${esc(m)}</div>`).join("");
+  const alerts = [], tiles = [], t = c.todayRow;
+  const inactLeft = c.inactivityLimit - c.inactiveDays;
+  if (c.firm === "the5ers") {
+    if (c.breachMax) alerts.push(["bad", `Pierderea maximă de 10% a fost depășită (balanța a coborât sub ${money(c.maxFloor)}) în ${c.breachMax}. Conform regulilor, contul este închis.`]);
+    if (c.breachDaily) alerts.push(["bad", `Limita zilnică de 5% a fost depășită în ${c.breachDaily}. La High Stakes contul se închide imediat, fără recuperare.`]);
+    if (!c.breachDaily && t && t.usedFrac >= WARN_AT) alerts.push(["warn", `Azi ai folosit ${pct(t.usedFrac)} din limita zilnică. Ia în calcul să te oprești.`]);
+    if (c.newsFlags.length) alerts.push(["warn", `${c.newsFlags.length} trade-uri sunt marcate ca executate în fereastra de ±2 minute de o știre cu impact mare. Pe High Stakes asta nu e permis.`]);
+    const doneT = c.targetAmt !== null && c.gain >= c.targetAmt, doneD = c.profitableDays >= FIRMS.the5ers.minProfitableDays;
+    if (doneT && doneD && !c.breachDaily && !c.breachMax) alerts.push(["ok", "Ținta fazei și cele 3 zile profitabile par îndeplinite. Confirmă în panoul The5ers."]);
 
-  const tiles = [];
-  tiles.push(tile("Balanță", money(c.balance), `${signed(c.gain)} (${pct(c.gain / c.initial)}) · ${phaseLabel(c.a)}`));
-  if (c.targetAmt !== null) {
-    const p = Math.max(0, Math.min(1, c.gain / c.targetAmt));
-    tiles.push(tile(`Ținta fazei (${pct(c.target)})`, money(c.initial + c.targetAmt),
-      doneTarget ? "Atinsă" : `Mai ai ${money(c.targetAmt - c.gain)}`, p));
-  } else tiles.push(tile("Ținta fazei", "—", "Contul finanțat nu are țintă de profit"));
-  if (t) {
-    const room = c.balance - (t.ref - t.limit);
-    tiles.push(tile("Limita zilnică azi", money(t.ref - t.limit),
-      `Referință ${money(t.ref)} · spațiu rămas ${money(Math.max(0, room))}`, Math.min(1, t.usedFrac), t.usedFrac >= RULES.warnAtFractionUsed));
+    tiles.push(tile("Balanță", money(c.balance), `${signed(c.gain)} (${pct(c.gain / c.initial)}) · ${phaseLabel(c.a)}`));
+    tiles.push(c.targetAmt !== null
+      ? tile(`Ținta fazei (${pct(c.target)})`, money(c.initial + c.targetAmt), doneT ? "Atinsă" : `Mai ai ${money(c.targetAmt - c.gain)}`, c.gain / c.targetAmt)
+      : tile("Ținta fazei", "—", "Contul finanțat nu are țintă de profit"));
+    if (t) tiles.push(tile("Limita zilnică azi", money(t.dayFloor), `Referință ${money(t.ref)} · spațiu rămas ${money(Math.max(0, c.balance - t.dayFloor))}`, t.usedFrac, t.usedFrac >= WARN_AT));
+    tiles.push(tile("Prag pierdere maximă (fix)", money(c.maxFloor), `Spațiu rămas ${money(Math.max(0, c.balance - c.maxFloor))}`, (c.initial - c.balance) / (c.initial - c.maxFloor)));
+    tiles.push(tile("Zile profitabile", `${c.profitableDays} / 3`, `Fiecare cel puțin ${money(c.initial * FIRMS.the5ers.profitableDayPct)} (0,5%)`, c.profitableDays / 3));
+    tiles.push(tile("Inactivitate", `${c.inactiveDays} / ${c.inactivityLimit} zile`, `Ultima activitate ${c.lastActivity}`, c.inactiveDays / c.inactivityLimit, inactLeft <= 7));
+    $("#chartNote").textContent = "Graficul arată doar balanța realizată. The5ers aplică limitele pe echitate, deci și pe pozițiile deschise: verifică și panoul din contul The5ers.";
+  } else {
+    if (c.breachMll) alerts.push(["bad", `Max Loss Limit atins în ${c.breachMll}: balanța a ajuns la pragul trailing. Contul este pierdut.`]);
+    if (c.breachDll) alerts.push(["bad", `Limita zilnică de ${money(c.dll)} a fost atinsă în ${c.breachDll}. Sursele nu spun dacă la LucidFlex asta oprește doar ziua sau pierde contul: verifică în panoul Lucid.`]);
+    if (!c.breachDll && t && t.usedFrac !== null && t.usedFrac >= WARN_AT) alerts.push(["warn", `Azi ai folosit ${pct(t.usedFrac)} din limita zilnică de ${money(c.dll)}.`]);
+    if (c.isEval && c.consShare !== null && c.consShare > c.cons) alerts.push(["warn", `Consistență: cea mai bună zi (${signed(c.bestDay)}) reprezintă ${pct(c.consShare)} din profit, peste limita de ${pct(c.cons)}. Chiar dacă atingi ținta, trebuie să ajungi la un profit de ${money(c.requiredProfit)} fără o zi mai mare.`]);
+    if (c.contractFlags.length) alerts.push(["bad", `${c.contractFlags.length} trade-uri depășesc limita de ${c.sz.maxMinis} contracte mini (${c.sz.maxMinis * 10} micro) pentru contul de ${fmt(c.initial / 1000, 0)}K.`]);
+    if (c.overnight.length) alerts.push(["warn", `${c.overnight.length} trade-uri au fost deschise și închise în zile diferite. Una dintre surse spune că Lucid nu permite poziții peste noapte, dar sursele se contrazic.`]);
+    if (c.isEval && c.gain >= c.requiredProfit && c.tradingDays >= c.minDays && !c.breachMll) alerts.push(["ok", "Ținta, regula de consistență și zilele minime par îndeplinite. Confirmă în panoul Lucid."]);
+
+    tiles.push(tile("Balanță", money(c.balance), `${signed(c.gain)} · ${phaseLabel(c.a)} · cea mai mare balanță la închidere ${money(c.highEOD)}`));
+    if (c.isEval) {
+      const extra = c.requiredProfit > c.sz.target ? ` · cu regula de consistență ai nevoie de ${money(c.initial + c.requiredProfit)}` : "";
+      tiles.push(tile("Țintă de profit", money(c.initial + c.sz.target), (c.gain >= c.sz.target ? "Atinsă" : `Mai ai ${money(c.sz.target - c.gain)}`) + extra, c.gain / c.requiredProfit));
+    } else tiles.push(tile("Țintă de profit", "—", "Contul finanțat nu are țintă de profit"));
+    if (c.dll && t) tiles.push(tile("Limita zilnică azi", money(t.dllLevel), `Balanța la începutul zilei ${money(t.start)} − ${money(c.dll)} · spațiu rămas ${money(Math.max(0, c.balance - t.dllLevel))}`, t.usedFrac, t.usedFrac >= WARN_AT));
+    else tiles.push(tile("Limita zilnică", "Fără", "Cont cumpărat fără limită zilnică"));
+    tiles.push(tile("Max Loss Limit (trailing EOD)", money(c.mllNow), `Spațiu rămas ${money(Math.max(0, c.balance - c.mllNow))} din ${money(c.sz.mll)}`, (c.sz.mll - (c.balance - c.mllNow)) / c.sz.mll, c.balance - c.mllNow < c.sz.mll * 0.4));
+    if (c.isEval) tiles.push(tile(`Consistență (max ${pct(c.cons)})`, c.consShare === null ? "—" : pct(c.consShare), `Cea mai bună zi ${signed(c.bestDay)} din ${signed(c.gain)} profit total`, c.consShare === null ? 0 : c.consShare / c.cons, c.consShare !== null && c.consShare > c.cons));
+    tiles.push(tile("Zile de tranzacționare", c.isEval ? `${c.tradingDays} / ${c.minDays}` : String(c.tradingDays), c.isEval ? "Minim necesar în evaluare" : "Zile cu cel puțin un trade", c.isEval && c.minDays ? c.tradingDays / c.minDays : null));
+    tiles.push(tile("Inactivitate", `${c.inactiveDays} / ${c.inactivityLimit} zile`, `Ultima zi cu P&L ≥ $1: ${c.lastActivity}`, c.inactiveDays / c.inactivityLimit, inactLeft <= 7));
+    $("#chartNote").textContent = "Pragul Max Loss Limit urcă după fiecare zi închisă pe un nou maxim de balanță. Graficul arată doar balanța realizată; verifică și panoul Lucid.";
   }
-  tiles.push(tile("Prag pierdere maximă (fix)", money(c.maxFloor), `Spațiu rămas ${money(Math.max(0, c.balance - c.maxFloor))}`,
-    Math.min(1, Math.max(0, (c.initial - c.balance) / (c.initial - c.maxFloor)))));
-  tiles.push(tile("Zile profitabile", `${c.profitableDays} / ${RULES.minProfitableDays}`,
-    `Fiecare cel puțin ${money(c.initial * RULES.profitableDayPct)} (0,5%)`, Math.min(1, c.profitableDays / RULES.minProfitableDays)));
-  tiles.push(tile("Inactivitate", `${c.inactiveDays} zile`, `Limită ${RULES.inactivityDays} · ultima activitate ${c.lastActivity}`,
-    Math.min(1, c.inactiveDays / RULES.inactivityDays), left <= 7));
+  if (inactLeft <= 7) alerts.push([inactLeft <= 0 ? "bad" : "warn", `Inactivitate: ${c.inactiveDays} zile (ultima activitate ${c.lastActivity}). Limita este de ${c.inactivityLimit} de zile.`]);
+  $("#alerts").innerHTML = alerts.map(([k, m]) => `<div class="${k}">${esc(m)}</div>`).join("");
   $("#tiles").innerHTML = tiles.join("");
-
   drawChart(c);
+  renderStats(c);
+}
 
+function renderStats(c) {
   const tr = c.trades, wins = tr.filter(x => net(x) > 0), losses = tr.filter(x => net(x) < 0);
   const gw = wins.reduce((s, x) => s + net(x), 0), gl = -losses.reduce((s, x) => s + net(x), 0);
   const rs = tr.filter(x => +x.risk > 0).map(x => net(x) / +x.risk);
-  const pastDays = c.days.filter(d => d.trades > 0);
-  const best = pastDays.reduce((m, d) => Math.max(m, d.pnl), 0);
-  const worst = pastDays.reduce((m, d) => Math.min(m, d.pnl), 0);
+  const traded = c.days.filter(d => d.trades > 0);
+  const best = traded.reduce((m, d) => Math.max(m, d.pnl), 0), worst = traded.reduce((m, d) => Math.min(m, d.pnl), 0);
+  const dayLimit = c.firm === "the5ers" ? c.initial * FIRMS.the5ers.dailyLossPct : c.dll;
   $("#stats").innerHTML = [
     tile("Trade-uri", tr.length, `${wins.length} câștigătoare · ${losses.length} pierzătoare`),
     tile("Rată de câștig", tr.length ? pct(wins.length / tr.length) : "—", ""),
     tile("Profit factor", gl > 0 ? fmt(gw / gl) : (gw > 0 ? "∞" : "—"), `Câștig mediu ${wins.length ? money(gw / wins.length) : "—"} · pierdere medie ${losses.length ? money(gl / losses.length) : "—"}`),
     tile("Rezultat mediu pe trade", tr.length ? signed((gw - gl) / tr.length) : "—", rs.length ? `R mediu ${fmt(rs.reduce((s, x) => s + x, 0) / rs.length)} (${rs.length} trade-uri cu risc notat)` : "Notează riscul la SL ca să vezi R"),
-    tile("Cea mai bună / cea mai slabă zi", `${signed(best)} / ${signed(worst)}`, worst < 0 ? `Cea mai slabă zi = ${pct(-worst / (c.initial * RULES.dailyLossPct))} din limita zilnică` : ""),
+    tile("Cea mai bună / cea mai slabă zi", `${signed(best)} / ${signed(worst)}`, worst < 0 && dayLimit ? `Cea mai slabă zi = ${pct(-worst / dayLimit)} din limita zilnică` : ""),
   ].join("");
-}
-function tile(lbl, val, sub, frac, warn) {
-  const bar = frac == null ? "" : `<div class="bar" role="progressbar" aria-valuenow="${Math.round(frac * 100)}" aria-valuemin="0" aria-valuemax="100"><div style="width:${Math.round(frac * 100)}%;${warn ? "background:var(--serious)" : ""}"></div></div>`;
-  return `<div class="tile"><div class="lbl">${esc(lbl)}</div><div class="val">${esc(val)}</div><div class="sub">${esc(sub)}</div>${bar}</div>`;
 }
 
 /* ---------- Grafic balanță (SVG, cu tooltip) ---------- */
@@ -422,26 +516,32 @@ function drawChart(c) {
   const W = wrap.clientWidth || 800, H = 300, m = { l: 64, r: 120, t: 14, b: 28 };
   svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
   const pts = c.points;
-  const refs = [{ v: c.maxFloor, name: "Prag max. −10%", col: "var(--critical)" },
-                { v: c.initial, name: "Balanță inițială", col: "var(--axis)" }];
-  if (c.targetAmt !== null) refs.push({ v: c.initial + c.targetAmt, name: "Țintă " + pct(c.target), col: "var(--good)" });
-  const vals = pts.map(p => p.bal).concat(refs.map(r => r.v));
+  const floorName = c.firm === "the5ers" ? "Prag max. −10%" : "Max Loss Limit";
+  const refs = [{ v: c.initial, name: "Balanță inițială", col: "var(--axis)" }];
+  if (c.targetAmt !== null) refs.push({ v: c.initial + c.targetAmt, name: "Țintă", col: "var(--good)" });
+  if (c.firm === "lucidflex" && c.requiredProfit > c.sz.target) refs.push({ v: c.initial + c.requiredProfit, name: "Țintă + consistență", col: "var(--warn)" });
+  $("#legend").innerHTML = `<span><i style="border-color:var(--series)"></i>Balanță</span><span><i style="border-color:var(--critical);border-top-style:dashed"></i>${floorName}</span>` +
+    refs.map(r => `<span><i style="border-color:${r.col};border-top-style:dashed"></i>${r.name}</span>`).join("");
+  const vals = pts.flatMap(p => [p.bal, p.floor]).concat(refs.map(r => r.v));
   let lo = Math.min(...vals), hi = Math.max(...vals); const pad = (hi - lo) * 0.08 || 50; lo -= pad; hi += pad;
   const X = i => m.l + (pts.length > 1 ? i / (pts.length - 1) : 0.5) * (W - m.l - m.r);
   const Y = v => m.t + (1 - (v - lo) / (hi - lo)) * (H - m.t - m.b);
-  const ticks = niceTicks(lo, hi, 5);
-  let s = ticks.map(v => `<line x1="${m.l}" x2="${W - m.r}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--grid)"/>
+  let s = niceTicks(lo, hi, 5).map(v => `<line x1="${m.l}" x2="${W - m.r}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--grid)"/>
     <text x="${m.l - 8}" y="${Y(v) + 4}" text-anchor="end" font-size="11" fill="var(--ink2)">${"$" + fmt(v, 0)}</text>`).join("");
-  s += refs.map(r => `<line x1="${m.l}" x2="${W - m.r}" y1="${Y(r.v)}" y2="${Y(r.v)}" stroke="${r.col}" stroke-width="1.5" stroke-dasharray="5 4"/>
-    <text x="${W - m.r + 6}" y="${Y(r.v) + 4}" font-size="11" fill="var(--ink2)">${esc(r.name)}</text>`).join("");
-  const path = pts.map((p, i) => (i ? "L" : "M") + X(i).toFixed(1) + " " + Y(p.bal).toFixed(1)).join(" ");
-  s += `<path d="${path}" fill="none" stroke="var(--series)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>`;
-  const last = pts[pts.length - 1];
-  s += `<circle cx="${X(pts.length - 1)}" cy="${Y(last.bal)}" r="4" fill="var(--series)" stroke="var(--surface)" stroke-width="2"/>`;
+  s += refs.map(r => `<line x1="${m.l}" x2="${W - m.r}" y1="${Y(r.v)}" y2="${Y(r.v)}" stroke="${r.col}" stroke-width="1.5" stroke-dasharray="5 4"/>`).join("");
+  // pragul de pierdere maximă, ca linie în trepte (fix la The5ers, trailing la Lucid)
+  const fl = pts.map((p, i) => (i ? `L${X(i).toFixed(1)} ${Y(pts[i - 1].floor).toFixed(1)} ` : "M" + X(0).toFixed(1) + " " + Y(p.floor).toFixed(1) + " ") + `L${X(i).toFixed(1)} ${Y(p.floor).toFixed(1)}`).join(" ");
+  s += `<path d="${fl} L${W - m.r} ${Y(pts[pts.length - 1].floor)}" fill="none" stroke="var(--critical)" stroke-width="1.5" stroke-dasharray="5 4"/>`;
+  // etichete directe la capătul din dreapta, fără suprapuneri
+  const labels = [...refs.map(r => ({ y: Y(r.v), t: r.name })), { y: Y(pts[pts.length - 1].floor), t: floorName }].sort((a, b) => a.y - b.y);
+  labels.forEach((l, i) => { if (i && l.y - labels[i - 1].y < 13) l.y = labels[i - 1].y + 13; });
+  s += labels.map(l => `<text x="${W - m.r + 6}" y="${l.y + 4}" font-size="11" fill="var(--ink2)">${esc(l.t)}</text>`).join("");
+  s += `<path d="${pts.map((p, i) => (i ? "L" : "M") + X(i).toFixed(1) + " " + Y(p.bal).toFixed(1)).join(" ")}" fill="none" stroke="var(--series)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>`;
+  s += `<circle cx="${X(pts.length - 1)}" cy="${Y(pts[pts.length - 1].bal)}" r="4" fill="var(--series)" stroke="var(--surface)" stroke-width="2"/>`;
   s += `<line id="xh" y1="${m.t}" y2="${H - m.b}" stroke="var(--axis)" visibility="hidden"/>
         <circle id="xd" r="5" fill="var(--series)" stroke="var(--surface)" stroke-width="2" visibility="hidden"/>
-        <rect x="${m.l}" y="${m.t}" width="${W - m.l - m.r}" height="${H - m.t - m.b}" fill="transparent" id="hit"/>`;
-  s += `<text x="${m.l}" y="${H - 8}" font-size="11" fill="var(--ink2)">Start</text>
+        <rect x="${m.l}" y="${m.t}" width="${W - m.l - m.r}" height="${H - m.t - m.b}" fill="transparent" id="hit"/>
+        <text x="${m.l}" y="${H - 8}" font-size="11" fill="var(--ink2)">Start</text>
         <text x="${W - m.r}" y="${H - 8}" font-size="11" fill="var(--ink2)" text-anchor="end">Trade-ul ${pts.length - 1}</text>`;
   svg.innerHTML = s;
   const hit = svg.querySelector("#hit"), xh = svg.querySelector("#xh"), xd = svg.querySelector("#xd");
@@ -452,7 +552,7 @@ function drawChart(c) {
     xh.setAttribute("x1", X(i)); xh.setAttribute("x2", X(i)); xh.setAttribute("visibility", "visible");
     xd.setAttribute("cx", X(i)); xd.setAttribute("cy", Y(p.bal)); xd.setAttribute("visibility", "visible");
     tip.style.display = "block";
-    tip.innerHTML = `<b>${money(p.bal)}</b><br>${esc(p.label)}<br><span class="muted">${esc(p.date)}</span>`;
+    tip.innerHTML = `<b>${money(p.bal)}</b><br>${esc(p.label)}<br>${esc(floorName)}: ${money(p.floor)}<br><span class="muted">${esc(p.date)}</span>`;
     const px = X(i) * r.width / W, left = px + 12 + tip.offsetWidth > r.width ? px - tip.offsetWidth - 12 : px + 12;
     tip.style.left = left + "px"; tip.style.top = (Y(p.bal) * r.height / H - 10) + "px";
   };
@@ -468,62 +568,110 @@ function niceTicks(lo, hi, n) {
 function renderTrades(c) {
   const rows = [...c.trades].reverse().map(t => {
     const n = net(t), r = +t.risk > 0 ? fmt(n / +t.risk) + "R" : "";
+    const flags = (t.news ? ' <span class="chip bad">știre ±2 min</span>' : "") +
+      (c.firm === "lucidflex" && c.contractFlags.includes(t) ? ' <span class="chip bad">peste limita de contracte</span>' : "") +
+      (c.firm === "lucidflex" && c.overnight.includes(t) ? ' <span class="chip warn">peste noapte</span>' : "");
     return `<tr><td>${esc(t.closeTime.replace("T", " "))}</td><td>${esc(t.symbol)}</td><td>${t.side === "buy" ? "Buy" : "Sell"}</td>
       <td class="num">${fmt(+t.lots)}</td><td class="num">${esc(t.entry ?? "")} → ${esc(t.exit ?? "")}</td>
       <td class="num ${n >= 0 ? "pos" : "neg"}">${signed(n)}</td><td class="num">${r}</td>
-      <td>${esc(t.setup || "")}${t.news ? ' <span class="chip bad">știre ±2 min</span>' : ""}</td>
-      <td>${esc(t.notes || "")}</td>
+      <td>${esc(t.setup || "")}${flags}</td><td>${esc(t.notes || "")}</td>
       <td><button class="link" data-edit="${t.id}">Editează</button><button class="link danger" data-del="${t.id}">Șterge</button></td></tr>`;
   }).join("");
-  $("#tradesTable").innerHTML = `<tr><th>Închidere</th><th>Instrument</th><th>Direcție</th><th class="num">Loturi</th><th class="num">Intrare → ieșire</th>
+  $("#tradesTable").innerHTML = `<tr><th>Închidere</th><th>Instrument</th><th>Direcție</th><th class="num">${c.firm === "lucidflex" ? "Contracte" : "Loturi"}</th><th class="num">Intrare → ieșire</th>
     <th class="num">Rezultat net</th><th class="num">R</th><th>Setup</th><th>Notițe</th><th></th></tr>` +
     (rows || `<tr><td colspan="10" class="muted">Nu există încă trade-uri în acest cont.</td></tr>`);
 }
 
 /* ---------- Zile ---------- */
 function renderDays(c) {
-  const rows = [...c.days].reverse().filter(d => d.trades || d.eodEq !== null || d.isToday).map(d => `<tr>
-    <td>${d.date}${d.isToday ? ' <span class="chip warn">azi</span>' : ""}</td><td class="num">${d.trades}</td>
-    <td class="num ${d.pnl >= 0 ? "pos" : "neg"}">${signed(d.pnl)}</td><td class="num">${money(d.balance)}</td>
-    <td class="num">${d.eodEq !== null ? money(d.eodEq) + ` <button class="link danger" data-deleq="${d.date}">×</button>` : "—"}</td>
-    <td class="num">${money(d.ref)}</td><td class="num">${money(d.ref - d.limit)}</td>
-    <td>${d.dailyBreach ? '<span class="chip bad">✕ depășită</span>' : '<span class="chip ok">✓ în limită</span>'}</td>
-    <td>${d.profitable ? '<span class="chip ok">✓ da</span>' : '<span class="muted">nu</span>'}</td></tr>`).join("");
-  $("#daysTable").innerHTML = `<tr><th>Zi (ora serverului)</th><th class="num">Trade-uri</th><th class="num">P&amp;L zi</th><th class="num">Balanță la închidere</th>
-    <th class="num">Echitate 23:59</th><th class="num">Referință zi</th><th class="num">Prag zilnic (echitate)</th><th>Limita zilnică</th><th>Zi profitabilă</th></tr>` + rows;
+  $("#equityCard").hidden = c.firm !== "the5ers";
+  const list = [...c.days].reverse().filter(d => d.trades || d.eodEq != null || d.isToday);
+  const today = d => d.isToday ? ' <span class="chip info">azi</span>' : "";
+  const okBad = (bad, okTxt, badTxt) => bad ? `<span class="chip bad">✕ ${badTxt}</span>` : `<span class="chip ok">✓ ${okTxt}</span>`;
+  if (c.firm === "the5ers") {
+    $("#daysTable").innerHTML = `<tr><th>Zi (ora serverului)</th><th class="num">Trade-uri</th><th class="num">P&amp;L zi</th><th class="num">Balanță la închidere</th>
+      <th class="num">Echitate 23:59</th><th class="num">Referință zi</th><th class="num">Prag zilnic</th><th>Limita zilnică</th><th>Zi profitabilă</th></tr>` +
+      list.map(d => `<tr><td>${d.date}${today(d)}</td><td class="num">${d.trades}</td>
+        <td class="num ${d.pnl >= 0 ? "pos" : "neg"}">${signed(d.pnl)}</td><td class="num">${money(d.balance)}</td>
+        <td class="num">${d.eodEq !== null ? money(d.eodEq) + ` <button class="link danger" data-deleq="${d.date}" aria-label="Șterge echitatea">×</button>` : "—"}</td>
+        <td class="num">${money(d.ref)}</td><td class="num">${money(d.dayFloor)}</td>
+        <td>${okBad(d.dailyBreach, "în limită", "depășită")}</td>
+        <td>${d.profitable ? '<span class="chip ok">✓ da</span>' : '<span class="muted">nu</span>'}</td></tr>`).join("");
+    $("#daysNote").textContent = "„Zi profitabilă” folosește interpretarea prudentă: (valoarea mai mică dintre balanța și echitatea de la închidere) minus balanța zilei precedente, cel puțin 0,5% din balanța inițială. Sursele dau definiția exactă doar pentru Pro Growth; panoul The5ers rămâne sursa de adevăr.";
+  } else {
+    const best = c.bestDay;
+    $("#daysTable").innerHTML = `<tr><th>Zi (sesiune)</th><th class="num">Trade-uri</th><th class="num">P&amp;L zi</th><th class="num">Balanță la închidere</th>
+      <th class="num">Prag limită zilnică</th><th class="num">Max Loss Limit</th><th>Limite</th><th class="num">% din profitul total</th></tr>` +
+      list.map(d => `<tr><td>${d.date}${today(d)}</td><td class="num">${d.trades}</td>
+        <td class="num ${d.pnl >= 0 ? "pos" : "neg"}">${signed(d.pnl)}</td><td class="num">${money(d.balance)}</td>
+        <td class="num">${d.dllLevel !== null ? money(d.dllLevel) : "—"}</td><td class="num">${money(d.mllLevel)}</td>
+        <td>${okBad(d.mllBreach || d.dllBreach, "în limită", d.mllBreach ? "MLL atins" : "limită zilnică atinsă")}</td>
+        <td class="num">${c.gain > 0 && d.pnl > 0 ? pct(d.pnl / c.gain) + (d.pnl === best && c.consShare > c.cons ? ' <span class="chip warn">peste limită</span>' : "") : "—"}</td></tr>`).join("");
+    $("#daysNote").textContent = "Ziua se stabilește după data de închidere a trade-ului. Sesiunea CME se închide la 17:00 ora New York-ului, adică 00:00 ora României în cea mai mare parte a anului, așa că trebuie să introduci orele în ora României. Ora exactă la care Lucid resetează limita zilnică nu apare în surse.";
+  }
 }
 
 /* ---------- Reguli ---------- */
+const STATUS = {
+  oficial: '<span class="chip ok">oficial</span>',
+  panou: '<span class="chip ok">confirmat în panoul tău</span>',
+  secundar: '<span class="chip warn">sursă secundară</span>',
+  neclar: '<span class="chip bad">neclar</span>',
+};
 function renderRules(c) {
   const a = c.a, i = c.initial;
-  const tgt = a.phase === "funded" ? "—" : `${pct(c.target)} = ${money(i * c.target)}`;
-  const st = s => ({ oficial: '<span class="chip ok">oficial</span>', secundar: '<span class="chip warn">sursă secundară</span>', neclar: '<span class="chip bad">neclar</span>' }[s]);
-  const rules = [
-    ["Faze", "2 faze de evaluare, apoi cont finanțat. Fără limită de timp pentru finalizare.", "oficial"],
-    ["Țintă profit", `8% în Faza 1 (400 $ pe 5k), 5% în Faza 2 (250 $). Valoarea de 8% e confirmată de panoul tău The5ers; tradeventure dă 10% / 5% pentru o „versiune nouă”, deci verifică ținta Fazei 2 când ajungi acolo. Contul tău (${phaseLabel(a)}): ${tgt}`, "oficial"],
-    ["Pierdere zilnică maximă", `Confirmat de panoul tău: nivel = 95% din referință (4.923,56 $ = 95% × 5.182,69 $). Referința este valoarea mai mare dintre balanța și echitatea de la închiderea zilei precedente (00:00 ora serverului, UTC+3). Pe contul de 5k, pornind de la 5.000 $: maxim 250 $, prag la 4.750 $. Depășirea închide contul imediat.`, "oficial"],
-    ["Pierdere maximă", `10% din balanța inițială, prag fix: ${money(c.maxFloor)}. Pragul nu urcă odată cu profitul.`, "oficial"],
-    ["Zile profitabile", `Minim 3 pe fază, fiecare cu cel puțin 0,5% din balanța inițială (${money(i * 0.005)}). În panoul The5ers apare sub eticheta „Consistency Rule”. Definiția exactă (minimul dintre balanța și echitatea de la miezul nopții) e dată explicit doar pentru Pro Growth.`, "oficial"],
-    ["Inactivitate", "Contul expiră după 30 de zile consecutive fără tranzacționare. Numărătoarea începe de la înregistrare, nu de la primul trade.", "oficial"],
-    ["Știri", "Fără execuții de ordine cu 2 minute înainte și după știrile cu impact mare. Lunefi afirmă că nu există restricții, dar Tradeventure citează direct The5ers.", "neclar"],
-    ["Strategii interzise", "Tranzacționare de înaltă frecvență (HFT), pariuri unilaterale (one-sided bets), arbitraj. Copy trading: neclar, întreabă suportul.", "oficial"],
-    ["Levier", "1:100", "oficial"],
-    ["Poziții peste noapte / weekend", "Permise. Atenție: profitul nerealizat de la 00:00 ridică referința pentru limita zilnică a zilei următoare.", "secundar"],
-    ["Cont finanțat: împărțirea profitului", "Începe de la 80%.", "oficial"],
-    ["Cont finanțat: scalare", "Conform panoului tău: 5.000 $ → 7.500 $ → 10.000 $ → 12.500 $ → 15.000 $ → 20.000 $ → … Condițiile pentru fiecare treaptă nu apar în surse.", "secundar"],
-    ["Cont finanțat: frecvența plăților", "Tradeventure: la 2 săptămâni. Lunefi: lunar, cu prima cerere după 14 zile și minimum 150 $.", "neclar"],
-    ["Cont finanțat: limite de pierdere", "Sursele nu precizează dacă rămân 5% / 10%. Jurnalul presupune aceleași valori.", "neclar"],
-    ["Eligibilitate", "Rezidenții SUA nu sunt acceptați.", "oficial"],
-  ];
+  let rules, src;
+  if (c.firm === "the5ers") {
+    const tgt = a.phase === "funded" ? "—" : `${pct(c.target)} = ${money(i * c.target)}`;
+    $("#rulesTitle").textContent = "Regulile The5ers High Stakes, aplicate contului selectat";
+    rules = [
+      ["Faze", "2 faze de evaluare, apoi cont finanțat. Fără limită de timp pentru finalizare.", "oficial"],
+      ["Țintă profit", `8% în Faza 1 (400 $ pe 5k), 5% în Faza 2 (250 $). Valoarea de 8% e confirmată de panoul tău The5ers; tradeventure dă 10% / 5% pentru o „versiune nouă”. Contul tău (${phaseLabel(a)}): ${tgt}`, "panou"],
+      ["Pierdere zilnică maximă", "Nivel = 95% din referință (în panoul tău: 4.923,56 $ = 95% × 5.182,69 $). Referința este valoarea mai mare dintre balanța și echitatea de la închiderea zilei precedente (00:00 ora serverului, UTC+3). Depășirea închide contul imediat.", "panou"],
+      ["Pierdere maximă", `10% din balanța inițială, prag fix: ${money(c.maxFloor)}. Pragul nu urcă odată cu profitul.`, "panou"],
+      ["Zile profitabile", `Minim 3 pe fază, fiecare cu cel puțin 0,5% din balanța inițială (${money(i * 0.005)}). În panoul The5ers apar sub eticheta „Consistency Rule”.`, "panou"],
+      ["Inactivitate", "Contul expiră după 30 de zile fără tranzacționare. Numărătoarea începe de la înregistrare, nu de la primul trade.", "panou"],
+      ["Știri", "Fără execuții de ordine cu 2 minute înainte și după știrile cu impact mare. Lunefi afirmă că nu există restricții, dar tradeventure îl citează direct pe The5ers.", "neclar"],
+      ["Strategii interzise", "Tranzacționare de înaltă frecvență (HFT), pariuri unilaterale (one-sided bets), arbitraj. Copy trading: neclar, întreabă suportul.", "oficial"],
+      ["Levier", "1:100", "oficial"],
+      ["Poziții peste noapte / weekend", "Permise. Atenție: profitul nerealizat de la 00:00 ridică referința pentru limita zilnică a zilei următoare.", "secundar"],
+      ["Cont finanțat: împărțirea profitului", "Începe de la 80%.", "oficial"],
+      ["Cont finanțat: scalare", "Conform panoului tău: 5.000 $ → 7.500 $ → 10.000 $ → 12.500 $ → 15.000 $ → 20.000 $ → … Condițiile pentru fiecare treaptă nu apar în surse.", "panou"],
+      ["Cont finanțat: frecvența plăților", "Tradeventure: la 2 săptămâni. Lunefi: lunar, cu prima cerere după 14 zile și minimum 150 $.", "neclar"],
+      ["Cont finanțat: limite de pierdere", "Sursele nu precizează dacă rămân 5% / 10%. Jurnalul presupune aceleași valori.", "neclar"],
+      ["Eligibilitate", "Rezidenții SUA nu sunt acceptați.", "oficial"],
+    ];
+    src = "Surse: tradeventure.app („The5ers Rules Explained”, verificat pe the5ers.com în septembrie 2026), lunefi.com (sursă secundară) și panoul tău The5ers. Verifică pe the5ers.com înainte să te bazezi pe reguli.";
+  } else {
+    const s = c.sz, k = fmt(i / 1000, 0) + "K";
+    $("#rulesTitle").textContent = `Regulile LucidFlex ${k}, aplicate contului selectat`;
+    rules = [
+      ["Structură", "O evaluare cu taxă unică, apoi cont finanțat (simulat). Fără abonament lunar și fără termen limită pentru evaluare.", "secundar"],
+      ["Țintă de profit", `${money(s.target)} (25K: 1.250 $ · 50K: 3.000 $ · 100K: 6.000 $ · 150K: 9.000 $).${i === 25000 ? " Pe 25K, panoul tău arată 26.250 $." : ""}`, i === 25000 ? "panou" : "secundar"],
+      ["Max Loss Limit", `${money(s.mll)}, trailing la sfârșitul zilei (EOD): pragul = cea mai mare balanță de la închiderea unei zile − ${money(s.mll)}. Variațiile din timpul zilei nu mută pragul. Dacă și când se blochează pragul în evaluare sau pe contul finanțat nu reiese clar din surse.`, i === 25000 ? "panou" : "secundar"],
+      ["Limită zilnică de pierdere", `Opțională din august 2026, aleasă la cumpărare (fără limită costă mai mult). Contul tău: ${c.dll ? money(c.dll) + " (în panoul tău apare 600 $ pe 25K)" : "fără limită"}. Ce se întâmplă la atingerea ei (oprire pentru restul zilei sau pierderea contului) și ora resetării nu apar în surse.`, "neclar"],
+      ["Regula de consistență (evaluare)", `Cea mai bună zi nu poate depăși ${pct(c.cons)} din profitul total al evaluării (40% standard, 50% ca add-on). Dacă o depășește, atingerea țintei nu e suficientă: continui să tranzacționezi până când ziua cea mai mare scade sub limită. Pe contul finanțat nu există regulă de consistență.`, "secundar"],
+      ["Zile minime (evaluare)", "3 zile (2 cu add-on-ul de 50%), după phidiaspropfirm.com. Lunefi spune 1 zi. Pe contul finanțat nu există minim.", "neclar"],
+      ["Inactivitate", "Contul este șters dacă nu are un P&L net de cel puțin 1 $ (în plus sau în minus) în 30 de zile calendaristice.", "secundar"],
+      ["Contracte maxime", `25K: 2 mini sau 20 micro · 50K: 4 / 40 · 100K: 6 / 60 · 150K: 10 / 100. Contul tău: ${s.maxMinis} mini sau ${s.maxMinis * 10} micro. Jurnalul verifică fiecare trade separat, nu poziții suprapuse.`, "secundar"],
+      ["Instrumente", "Doar futures CME (ES, NQ, CL, GC și variantele micro).", "secundar"],
+      ["Poziții peste noapte", "Phidias spune că Lucid e doar intraday, fără poziții peste noapte. Lunefi spune că sunt permise, dar se contrazice în același articol.", "neclar"],
+      ["Știri", "Lunefi spune în text că știrile sunt permise, fără ferestre restricționate, iar în FAQ că pozițiile trebuie închise înainte de anunțurile majore pe conturile finanțate.", "neclar"],
+      ["Copy trading / boți", "Permise. Hedging-ul între conturi este interzis.", "secundar"],
+      ["Cont finanțat: profit și plăți", "90/10 de la primul dolar. La LucidFlex: cel puțin 5 zile profitabile pe ciclu, cu un plafon de plată în funcție de mărime (valoarea plafonului nu apare în surse). Sursele dau minimul de plată diferit: 500 $ sau 100 $.", "neclar"],
+    ];
+    src = "Surse: phidiaspropfirm.com („Lucid Trading Explained 2026”, scris de un concurent al Lucid), lunefi.com („Lucid Trading Rules and Payouts 2026”, iunie 2026, cu afirmații contradictorii în FAQ), propfirmmatch.com (limite de contracte) și panoul tău Lucid. Lucid își schimbă regulile des: verifică pe lucidtrading.com înainte să te bazezi pe ele.";
+  }
   $("#rulesTable").innerHTML = `<tr><th>Regulă</th><th>Valoare</th><th>Status</th></tr>` +
-    rules.map(r => `<tr><td><b>${esc(r[0])}</b></td><td>${esc(r[1])}</td><td>${st(r[2])}</td></tr>`).join("");
+    rules.map(r => `<tr><td><b>${esc(r[0])}</b></td><td>${esc(r[1])}</td><td>${STATUS[r[2]]}</td></tr>`).join("");
+  $("#rulesSrc").textContent = src;
 }
 
 /* ---------- Conturi ---------- */
 function renderAccounts() {
   $("#accountsTable").innerHTML = `<tr><th>Nume</th><th>Program</th><th>Etapă</th><th class="num">Inițial</th><th>Înregistrat</th><th class="num">Trade-uri</th><th></th></tr>` +
     db.accounts.map(a => `<tr><td>${esc(a.name)}${a.id === db.currentId ? ' <span class="chip ok">activ</span>' : ""}</td>
-      <td>${a.version === "new" ? "High Stakes nou" : "Classic"}</td><td>${phaseLabel(a)}</td><td class="num">${money(+a.initial)}</td>
+      <td>${FIRMS[a.firm].label}</td><td>${phaseLabel(a)}</td><td class="num">${money(+a.initial)}</td>
       <td>${esc(a.registeredAt)}</td><td class="num">${db.trades.filter(t => t.accountId === a.id).length}</td>
       <td><button class="link" data-use="${a.id}">Folosește</button><button class="link" data-aedit="${a.id}">Editează</button>
       <button class="link danger" data-adel="${a.id}">Șterge</button></td></tr>`).join("");
@@ -531,24 +679,32 @@ function renderAccounts() {
 
 /* ---------- Calculator ---------- */
 function renderCalc(c) {
-  const f = $("#calcForm"), v = num(f.valuePerUnit.value), rp = num(f.riskPct.value), sl = num(f.slDist.value);
-  if (!v || !rp || !sl) { $("#calcOut").innerHTML = tile("Rezultat", "—", "Completează toate câmpurile"); return; }
-  const riskUsd = c.initial * rp / 100, lossPerLot = sl * v;
-  const lots = Math.floor(riskUsd / lossPerLot * 100) / 100, actual = lots * lossPerLot;
-  const t = c.todayRow, dailyRoom = t ? Math.max(0, c.balance - (t.ref - t.limit)) : 0;
-  const maxRoom = Math.max(0, c.balance - c.maxFloor);
+  const f = $("#calcForm"), v = num(f.valuePerUnit.value), risk = num(f.riskUsd.value), sl = num(f.slDist.value), step = num(f.stepSize.value) || 0.01;
+  if (!v || !risk || !sl) { $("#calcOut").innerHTML = tile("Rezultat", "—", "Completează toate câmpurile"); return; }
+  const lossPerLot = sl * v, size = Math.floor(risk / lossPerLot / step + 1e-9) * step, actual = size * lossPerLot;
+  const t = c.todayRow;
+  let dailyRoom, maxRoom, maxName;
+  if (c.firm === "the5ers") { dailyRoom = t ? c.balance - t.dayFloor : 0; maxRoom = c.balance - c.maxFloor; maxName = "pragul maxim"; }
+  else { dailyRoom = c.dll && t ? c.balance - t.dllLevel : null; maxRoom = c.balance - c.mllNow; maxName = "Max Loss Limit"; }
+  const unit = step >= 1 ? "contracte" : "loturi";
   $("#calcOut").innerHTML = [
-    tile("Lot recomandat", lots > 0 ? fmt(lots) : "sub 0,01", `Risc țintă ${money(riskUsd)} · risc real ${money(actual)}`),
-    tile("Pierderi la SL până la limita zilnică", actual > 0 ? Math.floor(dailyRoom / actual) : "—", `Spațiu rămas azi ${money(dailyRoom)}`),
-    tile("Pierderi la SL până la pragul maxim", actual > 0 ? Math.floor(maxRoom / actual) : "—", `Spațiu rămas total ${money(maxRoom)}`),
+    tile("Mărime recomandată", size > 0 ? `${fmt(size, step >= 1 ? 0 : 2)} ${unit}` : `sub ${step} ${unit}`, `Risc țintă ${money(risk)} · risc real ${money(actual)}`),
+    tile("Pierderi la SL până la limita zilnică", dailyRoom === null ? "—" : (actual > 0 ? Math.floor(Math.max(0, dailyRoom) / actual) : "—"), dailyRoom === null ? "Cont fără limită zilnică" : `Spațiu rămas azi ${money(Math.max(0, dailyRoom))}`),
+    tile(`Pierderi la SL până la ${maxName}`, actual > 0 ? Math.floor(Math.max(0, maxRoom) / actual) : "—", `Spațiu rămas ${money(Math.max(0, maxRoom))}`),
   ].join("");
 }
 
 function renderLists() {
-  const syms = [...new Set(db.trades.map(t => t.symbol).filter(Boolean))];
-  const sets = [...new Set(db.trades.map(t => t.setup).filter(Boolean))];
-  $("#symbols").innerHTML = syms.map(s => `<option value="${esc(s)}">`).join("");
-  $("#setups").innerHTML = sets.map(s => `<option value="${esc(s)}">`).join("");
+  $("#symbols").innerHTML = [...new Set(db.trades.map(t => t.symbol).filter(Boolean))].map(s => `<option value="${esc(s)}">`).join("");
+  $("#setups").innerHTML = [...new Set(db.trades.map(t => t.setup).filter(Boolean))].map(s => `<option value="${esc(s)}">`).join("");
+}
+function renderFormHints(c) {
+  const lucid = c.firm === "lucidflex";
+  document.querySelectorAll("[data-timelbl]").forEach((el, i) => el.textContent = (i ? "Închidere" : "Deschidere") + (lucid ? " (ora României)" : " (ora serverului MT5)"));
+  $("#lotsLbl").textContent = lucid ? "Contracte" : "Loturi";
+  $("#timeHint").textContent = lucid
+    ? "Folosește ora României: sesiunea CME se închide la 00:00 ora României, deci data de închidere corespunde zilei de tranzacționare."
+    : "Folosește ora din MT5, adică ora serverului. Ziua de tranzacționare se stabilește după ora de închidere.";
 }
 
 /* ======================= EVENIMENTE ======================= */
@@ -558,12 +714,12 @@ $("#nav").onclick = e => {
   document.querySelectorAll("section.tab").forEach(s => s.classList.toggle("active", s.id === "tab-" + b.dataset.tab));
   if (b.dataset.tab === "dashboard") drawChart(compute(acct()));
 };
-$("#accountSelect").onchange = e => { db.currentId = e.target.value; save(); render(); };
+$("#accountSelect").onchange = e => { db.currentId = e.target.value; save(); resetTradeForm(); render(); };
 
 const tf = $("#tradeForm");
 function resetTradeForm() {
   tf.reset(); tf.id.value = ""; $("#tradeFormTitle").textContent = "Adaugă trade";
-  const now = serverNow().toISOString().slice(0, 16); tf.openTime.value = now; tf.closeTime.value = now;
+  const now = nowStr(acct()); tf.openTime.value = now; tf.closeTime.value = now;
 }
 tf.onsubmit = e => {
   e.preventDefault();
@@ -596,18 +752,39 @@ $("#daysTable").onclick = e => {
   db.equity = db.equity.filter(x => !(x.accountId === acct().id && x.date === d)); save(); render();
 };
 
+/* ---------- Formular cont ---------- */
 const af = $("#accountForm");
+function syncAccountForm(keepPhase) {
+  const firm = af.firm.value, cur = af.phase.value;
+  af.phase.innerHTML = Object.entries(FIRMS[firm].phases).map(([k, v]) => `<option value="${k}">${v}</option>`).join("");
+  if (keepPhase && FIRMS[firm].phases[cur]) af.phase.value = cur;
+  af.querySelectorAll("[data-firm]").forEach(el => el.hidden = el.dataset.firm !== firm);
+}
+function newAccountForm() {
+  af.reset(); af.id.value = ""; af.registeredAt.value = serverToday(); syncAccountForm(false);
+}
+af.firm.onchange = () => {
+  syncAccountForm(false);
+  if (!af.id.value) af.name.value = af.firm.value === "lucidflex" ? "LucidFlex 25K – Evaluare" : "High Stakes 5K – Faza 1";
+};
 af.onsubmit = e => {
-  e.preventDefault(); const d = Object.fromEntries(new FormData(af)); d.initial = +d.initial;
+  e.preventDefault(); const d = Object.fromEntries(new FormData(af));
+  if (d.firm === "lucidflex") { d.initial = +d.size; d.dll = +d.dll || 0; d.consistency = +d.consistency; d.minDays = +d.minDays || 0; }
+  else { d.initial = +d.initial; if (!d.initial) { alert("Completează balanța inițială."); return; } }
   if (d.id) Object.assign(db.accounts.find(a => a.id === d.id), d);
   else { d.id = uid(); db.accounts.push(d); db.currentId = d.id; }
-  save(); af.reset(); af.id.value = ""; af.registeredAt.value = serverToday(); render();
+  save(); newAccountForm(); resetTradeForm(); render();
 };
-$("#accountNew").onclick = () => { af.reset(); af.id.value = ""; af.registeredAt.value = serverToday(); };
+$("#accountNew").onclick = newAccountForm;
 $("#accountsTable").onclick = e => {
   const { use, aedit, adel } = e.target.dataset;
-  if (use) { db.currentId = use; save(); render(); }
-  if (aedit) { const a = db.accounts.find(x => x.id === aedit); for (const k of ["id", "name", "version", "phase", "initial", "registeredAt"]) af[k].value = a[k]; }
+  if (use) { db.currentId = use; save(); resetTradeForm(); render(); }
+  if (aedit) {
+    const a = db.accounts.find(x => x.id === aedit);
+    af.firm.value = a.firm; syncAccountForm(false);
+    for (const k of ["id", "name", "version", "phase", "initial", "registeredAt", "dll", "consistency", "minDays"]) if (a[k] != null) af[k].value = a[k];
+    if (a.firm === "lucidflex") af.size.value = a.initial;
+  }
   if (adel) {
     if (db.accounts.length === 1) { alert("Trebuie să existe cel puțin un cont."); return; }
     if (!confirm("Ștergi contul și toate trade-urile lui? Operațiunea nu poate fi anulată. Fă întâi un export JSON.")) return;
@@ -617,13 +794,17 @@ $("#accountsTable").onclick = e => {
   }
 };
 
+/* ---------- Calculator ---------- */
 const cf = $("#calcForm");
 cf.oninput = e => {
-  if (e.target.name === "preset" && cf.preset.value !== "custom") cf.valuePerUnit.value = cf.preset.value;
+  if (e.target.name === "preset" && cf.preset.value !== "custom") {
+    const [v, st] = cf.preset.value.split("|"); cf.valuePerUnit.value = v; cf.stepSize.value = st;
+  }
   if (e.target.name === "valuePerUnit") cf.preset.value = "custom";
   renderCalc(compute(acct()));
 };
 
+/* ---------- Export / import ---------- */
 function download(name, text, type) {
   const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([text], { type })); a.download = name; a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
@@ -641,14 +822,15 @@ $("#importJson").onchange = async e => {
     const d = JSON.parse(await f.text());
     if (!Array.isArray(d.accounts) || !Array.isArray(d.trades)) throw new Error("format");
     if (!confirm("Importul înlocuiește toate datele curente. Continui?")) return;
-    db = { equity: [], ...d }; if (!db.accounts.find(a => a.id === db.currentId)) db.currentId = db.accounts[0].id;
+    db = { equity: [], ...d }; db.accounts.forEach(a => { a.firm = a.firm || "the5ers"; });
+    if (!db.accounts.find(a => a.id === db.currentId)) db.currentId = db.accounts[0].id;
     save(); render();
   } catch (err) { alert("Fișierul nu este un backup valid al jurnalului."); }
   e.target.value = "";
 };
 window.addEventListener("resize", () => drawChart(compute(acct())));
 
-af.registeredAt.value = serverToday();
+newAccountForm();
 resetTradeForm();
 render();
 </script>
