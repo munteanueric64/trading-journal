@@ -145,6 +145,11 @@ export interface TradeAnnotation {
   rulesFollowed?: boolean;
   /** Initial stop price, used for the R-multiple. */
   initialStop?: number;
+  /**
+   * Initial risk in account currency. Overrides the stop-based risk; needed for MT5/CFD
+   * trades, whose contract size is not in the report.
+   */
+  riskAmount?: number;
   updatedAt: number;
 }
 
