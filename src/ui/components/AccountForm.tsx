@@ -1,6 +1,7 @@
 import { useState } from 'preact/hooks';
 import type { NewAccount } from '../../db/repository';
 import type { AccountKind, AccountStatus, Platform } from '../../domain/types';
+import { TIMEZONES, timezoneLabel } from '../timezones';
 
 const KINDS: { value: AccountKind; label: string }[] = [
   { value: 'prop-evaluation', label: 'Prop – evaluation' },
@@ -16,16 +17,6 @@ const PLATFORMS: { value: Platform; label: string }[] = [
   { value: 'mt5', label: 'MetaTrader 5' },
   { value: 'other', label: 'Other' },
 ];
-const TIMEZONES = [
-  'Europe/Athens',
-  'Europe/Bucharest',
-  'Europe/London',
-  'Europe/Berlin',
-  'UTC',
-  'America/New_York',
-  'America/Chicago',
-];
-
 interface Props {
   initial: NewAccount;
   submitLabel: string;
@@ -180,7 +171,7 @@ export function AccountForm({ initial, submitLabel, onSubmit, onCancel }: Props)
             >
               {TIMEZONES.map((tz) => (
                 <option key={tz} value={tz}>
-                  {tz === 'Europe/Athens' ? 'Europe/Athens (UTC+2 / +3)' : tz}
+                  {timezoneLabel(tz)}
                 </option>
               ))}
             </select>

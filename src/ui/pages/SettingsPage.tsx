@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'preact/hooks';
+import { deleteCsvPreset, loadCsvPresets } from '../../db/csvPresets';
 import { rebuildAllTrades } from '../../db/repository';
 import type { InstrumentSpec } from '../../domain/types';
 import { BackupCard } from '../components/BackupCard';
@@ -26,6 +27,7 @@ export function SettingsPage() {
         </div>
       </div>
       <BackupCard />
+      <CsvPresets />
       <Instruments />
       <DangerZone />
     </>
@@ -181,6 +183,50 @@ function DangerZone() {
       >
         Delete all data
       </button>
+    </div>
+  );
+}
+
+function CsvPresets() {
+  const presets = useLiveQuery(() => loadCsvPresets(db)) ?? [];
+  if (presets.length === 0) return null;
+  return (
+    <div class="card">
+      <h2>CSV import presets</h2>
+      <p class="muted small">
+        Saved column mappings. A CSV whose columns match a preset opens with it on the Import page.
+      </p>
+      <div class="table-wrap">
+        <table class="data">
+          <tbody>
+            {presets.map((p) => (
+              <tr key={p.id}>
+                <td>{p.name}</td>
+                <td class="muted small">
+                  {[
+                    p.mapping.columns.time,
+                    p.mapping.columns.symbol,
+                    p.mapping.columns.qty,
+                    p.mapping.columns.price,
+                  ]
+                    .filter(Boolean)
+                    .join(' · ')}
+                </td>
+                <td>
+                  <button
+                    class="danger"
+                    onClick={() => {
+                      if (confirm(`Delete the preset "${p.name}"?`)) void deleteCsvPreset(db, p.id);
+                    }}
+                  >
+                    Delete
+                  </button>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </div>
   );
 }
