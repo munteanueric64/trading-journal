@@ -1,4 +1,6 @@
 import { useMemo, useState } from 'preact/hooks';
+import { buildSpecIndex } from '../../domain/instruments';
+import { tradeRisk } from '../../domain/risk';
 import { tradeStats } from '../../domain/stats';
 import { db, useLiveQuery } from '../db';
 import {
@@ -7,10 +9,11 @@ import {
   formatNumber,
   formatPercent,
   formatPrice,
+  formatR,
   formatTime,
   pnlClass,
 } from '../format';
-import { navigate } from '../router';
+import { href, navigate } from '../router';
 
 type Outcome = 'all' | 'win' | 'loss';
 
@@ -26,6 +29,23 @@ export function TradesPage({ params }: { params: URLSearchParams }) {
   const [to, setTo] = useState('');
   const [symbol, setSymbol] = useState('');
   const [outcome, setOutcome] = useState<Outcome>('all');
+  const [tag, setTag] = useState('');
+  const [setup, setSetup] = useState('');
+  const annotationRows = useLiveQuery(() => db.annotations.toArray());
+  const specRows = useLiveQuery(() => db.instruments.toArray());
+  const annotations = useMemo(
+    () => new Map((annotationRows ?? []).map((a) => [a.tradeId, a])),
+    [annotationRows],
+  );
+  const specs = useMemo(() => buildSpecIndex(specRows ?? []), [specRows]);
+  const tagNames = useMemo(
+    () => [...new Set((annotationRows ?? []).flatMap((a) => a.tags))].sort(),
+    [annotationRows],
+  );
+  const setupNames = useMemo(
+    () => [...new Set((annotationRows ?? []).flatMap((a) => (a.setup ? [a.setup] : [])))].sort(),
+    [annotationRows],
+  );
 
   const filtered = useMemo(
     () =>
@@ -36,8 +56,10 @@ export function TradesPage({ params }: { params: URLSearchParams }) {
           (t) =>
             outcome === 'all' || (outcome === 'win' ? (t.netPnl ?? 0) > 0 : (t.netPnl ?? 0) < 0),
         )
+        .filter((t) => !tag || (annotations.get(t.id)?.tags.includes(tag) ?? false))
+        .filter((t) => !setup || annotations.get(t.id)?.setup === setup)
         .sort((a, b) => b.openTime - a.openTime),
-    [trades, from, to, symbol, outcome],
+    [trades, from, to, symbol, outcome, tag, setup, annotations],
   );
   const roots = useMemo(() => [...new Set((trades ?? []).map((t) => t.root))].sort(), [trades]);
   const stats = tradeStats(filtered);
@@ -93,6 +115,28 @@ export function TradesPage({ params }: { params: URLSearchParams }) {
               <option value="loss">Losers</option>
             </select>
           </label>
+          {setupNames.length > 0 && (
+            <label class="field">
+              <span>Setup</span>
+              <select value={setup} onChange={(e) => setSetup(e.currentTarget.value)}>
+                <option value="">All</option>
+                {setupNames.map((n) => (
+                  <option key={n}>{n}</option>
+                ))}
+              </select>
+            </label>
+          )}
+          {tagNames.length > 0 && (
+            <label class="field">
+              <span>Tag</span>
+              <select value={tag} onChange={(e) => setTag(e.currentTarget.value)}>
+                <option value="">All</option>
+                {tagNames.map((n) => (
+                  <option key={n}>{n}</option>
+                ))}
+              </select>
+            </label>
+          )}
         </div>
         <div class="kpis">
           <div class="kpi">
@@ -137,18 +181,30 @@ export function TradesPage({ params }: { params: URLSearchParams }) {
                 <th class="num">Points</th>
                 <th class="num">Costs</th>
                 <th class="num">Net P&L</th>
+                <th class="num">R</th>
                 <th class="num">Duration</th>
+                <th>Setup / tags</th>
               </tr>
             </thead>
             <tbody>
               {filtered.map((t) => {
                 const acc = accountById.get(t.accountId);
+                const note = annotations.get(t.id);
+                const risk = tradeRisk(t, note, specs.get(t.root));
                 return (
-                  <tr key={t.id}>
+                  <tr
+                    key={t.id}
+                    class="link"
+                    onClick={(e) => {
+                      if (!(e.target instanceof HTMLAnchorElement)) navigate('trade', { id: t.id });
+                    }}
+                  >
                     <td>{t.tradingDay}</td>
                     <td>{formatTime(t.openTime)}</td>
                     {!accountId && <td>{acc?.name ?? '—'}</td>}
-                    <td>{t.symbol}</td>
+                    <td>
+                      <a href={href('trade', { id: t.id })}>{t.symbol}</a>
+                    </td>
                     <td class={t.direction === 'long' ? 'profit' : 'loss'}>{t.direction}</td>
                     <td class="num">{formatNumber(t.maxPosition)}</td>
                     <td class="num">{formatPrice(t.avgEntry)}</td>
@@ -164,8 +220,13 @@ export function TradesPage({ params }: { params: URLSearchParams }) {
                         formatMoney(t.netPnl, acc?.currency)
                       )}
                     </td>
+                    <td class={`num ${pnlClass(risk.r)}`}>{formatR(risk.r)}</td>
                     <td class="num">
                       {t.closeTime ? formatDuration(t.closeTime - t.openTime) : '—'}
+                    </td>
+                    <td class="small">
+                      {[note?.setup, ...(note?.tags ?? [])].filter(Boolean).join(' · ')}
+                      {note?.notes ? ' ✎' : ''}
                     </td>
                   </tr>
                 );

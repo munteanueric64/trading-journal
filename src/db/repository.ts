@@ -147,14 +147,18 @@ export async function updateAccount(
   return rebuildTrades(db, id);
 }
 
-/** Deletes an account with its fills, trades, trade annotations, ledger and import history. */
+/**
+ * Deletes an account with its fills, trades, trade annotations and screenshots, ledger and import
+ * history.
+ */
 export async function deleteAccount(db: JournalDB, id: string): Promise<void> {
   await db.transaction(
     'rw',
-    [db.accounts, db.fills, db.trades, db.annotations, db.ledger, db.importBatches],
+    [db.accounts, db.fills, db.trades, db.annotations, db.screenshots, db.ledger, db.importBatches],
     async () => {
       const tradeIds = await db.trades.where('accountId').equals(id).primaryKeys();
       await db.annotations.bulkDelete(tradeIds);
+      await db.screenshots.where('tradeId').anyOf(tradeIds).delete();
       await db.trades.where('accountId').equals(id).delete();
       await db.fills.where('accountId').equals(id).delete();
       await db.ledger.where('accountId').equals(id).delete();

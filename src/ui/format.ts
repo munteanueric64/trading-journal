@@ -78,3 +78,10 @@ export function formatPrice(value: number | null | undefined): string {
   if (value === null || value === undefined) return '—';
   return formatNumber(value, Math.abs(value) < 10 ? 5 : 2);
 }
+
+/** R-multiple like `+1.49R` / `−0.5R`. */
+export function formatR(value: number | null | undefined): string {
+  if (value === null || value === undefined || !Number.isFinite(value)) return '—';
+  const abs = formatNumber(Math.abs(value));
+  return `${value > 0 ? '+' : value < 0 ? '−' : ''}${abs}R`;
+}

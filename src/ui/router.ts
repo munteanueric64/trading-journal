@@ -1,6 +1,7 @@
 import { signal } from '@preact/signals';
 
-export type Route = 'dashboard' | 'trades' | 'import' | 'accounts' | 'settings';
+export type Route = 'dashboard' | 'trades' | 'trade' | 'import' | 'accounts' | 'settings';
+/** Routes shown in the navigation bar. */
 export const ROUTES: readonly { id: Route; label: string }[] = [
   { id: 'dashboard', label: 'Dashboard' },
   { id: 'trades', label: 'Trades' },
@@ -12,7 +13,8 @@ export const ROUTES: readonly { id: Route; label: string }[] = [
 /** Parses `#/trades?account=abc` into a route and its query parameters. */
 export function parseHash(hash: string): { route: Route; params: URLSearchParams } {
   const [path = '', query = ''] = hash.replace(/^#\/?/, '').split('?');
-  const route = ROUTES.some((r) => r.id === path) ? (path as Route) : 'dashboard';
+  const route =
+    path === 'trade' || ROUTES.some((r) => r.id === path) ? (path as Route) : 'dashboard';
   return { route, params: new URLSearchParams(query) };
 }
 
