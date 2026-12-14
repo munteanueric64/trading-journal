@@ -1,10 +1,13 @@
 import 'fake-indexeddb/auto';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
+  addLedgerEntry,
   createAccount,
+  deleteAccount,
   importFills,
   rebuildTrades,
   undoImport,
+  updateAccount,
   type ImportedFill,
   type NewAccount,
 } from './repository';
@@ -235,5 +238,55 @@ describe('rebuildTrades', () => {
       ],
     });
     expect((await db.trades.toArray())[0]!.grossPnl).toBe(10);
+  });
+});
+
+describe('account maintenance', () => {
+  it('updateAccount rebuilds trades with the new commissions', async () => {
+    const account = await createAccount(db, futuresAccount);
+    await importFills(db, {
+      accountId: account.id,
+      source: 'motivewave-csv',
+      fileName: 'a.csv',
+      fills: [
+        fill('buy', 1, 7000, '2026-12-09T14:00:00Z'),
+        fill('sell', 1, 7001, '2026-12-09T14:01:00Z'),
+      ],
+    });
+    await updateAccount(db, account.id, { commissions: { MES: 2 } });
+    expect((await db.trades.toArray())[0]!.netPnl).toBe(1);
+  });
+
+  it('deleteAccount removes only that account and its data', async () => {
+    const keep = await createAccount(db, futuresAccount);
+    const drop = await createAccount(db, { ...futuresAccount, name: 'Drop' });
+    for (const acc of [keep, drop]) {
+      await importFills(db, {
+        accountId: acc.id,
+        source: 'motivewave-csv',
+        fileName: 'a.csv',
+        fills: [
+          fill('buy', 1, 7000, '2026-12-09T14:00:00Z'),
+          fill('sell', 1, 7001, '2026-12-09T14:01:00Z'),
+        ],
+      });
+      await addLedgerEntry(db, {
+        accountId: acc.id,
+        time: 1,
+        kind: 'fee',
+        amount: -100,
+        affectsBalance: false,
+      });
+    }
+    const dropTrade = (await db.trades.where('accountId').equals(drop.id).first())!;
+    await db.annotations.put({ tradeId: dropTrade.id, tags: [], updatedAt: 1 });
+
+    await deleteAccount(db, drop.id);
+    expect((await db.accounts.toArray()).map((a) => a.name)).toEqual(['Eval 25K']);
+    expect(await db.trades.count()).toBe(1);
+    expect(await db.fills.count()).toBe(2);
+    expect(await db.ledger.count()).toBe(1);
+    expect(await db.importBatches.count()).toBe(1);
+    expect(await db.annotations.count()).toBe(0);
   });
 });
