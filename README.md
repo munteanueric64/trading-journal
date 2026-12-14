@@ -12,7 +12,9 @@ Built for futures order-flow trading (MotiveWave on Rithmic) and MT5 CFD/FX acco
 
 - Import: MotiveWave executions CSV, MT5 history report (XLSX/HTML), generic CSV with column mapping
 - Fill → trade reconstruction (FIFO, scale in/out, reversals; MT5 hedging by position)
-- Trade log with filters, trade detail with notes, tags, setups, rating and screenshots
+- Trade log with filters (incl. not journaled / with screenshots), trade detail with notes,
+  tags, setups, rating and screenshots
+- Manual trade entry with the journal and screenshots in one form (edit/delete later)
 - Dashboard: net P&L, win rate, profit factor, expectancy, avg win/loss, max drawdown, equity curve
 - Daily P&L calendar and daily journal
 - Full JSON backup/restore (including screenshots) with backup reminders
@@ -54,6 +56,12 @@ drop the file on the **Import** page.
   preset.
 
 Re-importing a file (or an overlapping one) only adds new executions.
+
+- **By hand:** Trades → **+ Add trade** (or a day in the Calendar → **+ Add trade on this
+  day**). Enter entry/exit time and price; for CFD/FX also the profit shown by the platform.
+  The account, symbol and quantity are remembered for the next one. Manual trades are
+  merged with imported executions of the same symbol when they overlap in time, so do not
+  enter a trade by hand that you will also import.
 
 ## License
 

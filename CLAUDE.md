@@ -42,7 +42,7 @@ src/
   app/        app-level logic without UI (import planning: account matching, reconciliation).
   ui/         Preact UI: db.ts (single Dexie instance + useLiveQuery hook), router.ts (hash
               routes), theme.ts, format.ts, components/, pages/ (Dashboard, Trades, TradeDetail, Calendar, Import,
-              Accounts, Settings).
+              AddTrade, Accounts, Settings).
   pwa/        service worker generator (used by vite.config.ts at build) + registration/update.
   styles/     CSS variables (light/dark tokens).
 public/       manifest.webmanifest, icons (drawn by scripts/make_icons.py).
@@ -75,6 +75,14 @@ samples/      anonymized example exports used by tests.
   tokens and rebuild on theme change. One y-axis per chart; profit/loss also shown by sign
   and position, never by color alone. Daily figures group trades by the trading day of
   their open time (`domain/daily.ts`), the same day the Trades filter and calendar use.
+- **Manual trades:** `#/add-trade` (edit: `?edit=<tradeId>`, prefill: `?date=`, `?account=`).
+  A manual trade is one entry + optional exit fill with source `manual`, external ids
+  `manual:<key>:open|close` (`domain/manualTrade.ts`), saved as its own import batch
+  (`db/manualTrades.ts`), so it shows in the import history. Editing undoes that batch and re-imports
+  with the same key: the trade id and its journal stay. Without an instrument spec (CFD/FX) the
+  platform profit is required and stored as `brokerProfit`. The journal fields are one shared
+  component (`ui/components/JournalFields.tsx`) for the trade page and the add form.
+  "Journaled" = setup, notes, tags, rating or rules answer (`domain/journaled.ts`).
 - **Calendar:** month grid Monday-first with a week total column; a day groups trades by
   trading day (as everywhere). The daily journal (pre/post session) is per day, not per
   account, and is removed when emptied; day screenshots use `Screenshot.day`.

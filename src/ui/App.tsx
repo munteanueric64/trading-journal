@@ -1,6 +1,7 @@
 import { applyUpdate, updateAvailable } from '../pwa/register';
 import { location, ROUTES, href } from './router';
 import { AccountsPage } from './pages/AccountsPage';
+import { AddTradePage } from './pages/AddTradePage';
 import { CalendarPage } from './pages/CalendarPage';
 import { DashboardPage } from './pages/DashboardPage';
 import { ImportPage } from './pages/ImportPage';
@@ -20,7 +21,12 @@ export function App() {
             <a
               key={r.id}
               href={href(r.id)}
-              class={r.id === route || (r.id === 'trades' && route === 'trade') ? 'active' : ''}
+              class={
+                r.id === route ||
+                (r.id === 'trades' && (route === 'trade' || route === 'add-trade'))
+                  ? 'active'
+                  : ''
+              }
             >
               {r.label}
             </a>
@@ -39,6 +45,7 @@ export function App() {
         {route === 'dashboard' && <DashboardPage />}
         {route === 'trades' && <TradesPage params={params} />}
         {route === 'trade' && <TradeDetailPage id={params.get('id') ?? ''} />}
+        {route === 'add-trade' && <AddTradePage params={params} />}
         {route === 'calendar' && <CalendarPage params={params} />}
         {route === 'import' && <ImportPage />}
         {route === 'accounts' && <AccountsPage params={params} />}

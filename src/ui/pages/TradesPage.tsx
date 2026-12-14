@@ -1,7 +1,9 @@
 import { useMemo, useState } from 'preact/hooks';
 import { buildSpecIndex } from '../../domain/instruments';
 import { tradeRisk } from '../../domain/risk';
+import { isJournaled } from '../../domain/journaled';
 import { tradeStats } from '../../domain/stats';
+import { JournalMarks, useScreenshotTradeIds } from '../components/JournalMarks';
 import { db, useLiveQuery } from '../db';
 import {
   formatDuration,
@@ -16,6 +18,7 @@ import {
 import { href, navigate } from '../router';
 
 type Outcome = 'all' | 'win' | 'loss';
+type JournalFilter = 'all' | 'todo' | 'done' | 'shots';
 
 export function TradesPage({ params }: { params: URLSearchParams }) {
   const accountId = params.get('account') ?? '';
@@ -31,6 +34,8 @@ export function TradesPage({ params }: { params: URLSearchParams }) {
   const [outcome, setOutcome] = useState<Outcome>('all');
   const [tag, setTag] = useState('');
   const [setup, setSetup] = useState('');
+  const [journal, setJournal] = useState<JournalFilter>('all');
+  const withShots = useScreenshotTradeIds();
   const annotationRows = useLiveQuery(() => db.annotations.toArray());
   const specRows = useLiveQuery(() => db.instruments.toArray());
   const annotations = useMemo(
@@ -58,8 +63,13 @@ export function TradesPage({ params }: { params: URLSearchParams }) {
         )
         .filter((t) => !tag || (annotations.get(t.id)?.tags.includes(tag) ?? false))
         .filter((t) => !setup || annotations.get(t.id)?.setup === setup)
+        .filter((t) => {
+          if (journal === 'all') return true;
+          if (journal === 'shots') return withShots.has(t.id);
+          return isJournaled(annotations.get(t.id)) === (journal === 'done');
+        })
         .sort((a, b) => b.openTime - a.openTime),
-    [trades, from, to, symbol, outcome, tag, setup, annotations],
+    [trades, from, to, symbol, outcome, tag, setup, journal, annotations, withShots],
   );
   const roots = useMemo(() => [...new Set((trades ?? []).map((t) => t.root))].sort(), [trades]);
   const stats = tradeStats(filtered);
@@ -68,7 +78,16 @@ export function TradesPage({ params }: { params: URLSearchParams }) {
 
   return (
     <>
-      <h1>Trades</h1>
+      <div class="row">
+        <h1>Trades</h1>
+        <span class="spacer" />
+        <a
+          class="btn primary"
+          href={href('add-trade', accountId ? { account: accountId } : undefined)}
+        >
+          + Add trade
+        </a>
+      </div>
       <div class="card">
         <div class="form">
           <label class="field">
@@ -113,6 +132,18 @@ export function TradesPage({ params }: { params: URLSearchParams }) {
               <option value="all">All</option>
               <option value="win">Winners</option>
               <option value="loss">Losers</option>
+            </select>
+          </label>
+          <label class="field">
+            <span>Journal</span>
+            <select
+              value={journal}
+              onChange={(e) => setJournal(e.currentTarget.value as JournalFilter)}
+            >
+              <option value="all">All</option>
+              <option value="todo">Not journaled</option>
+              <option value="done">Journaled</option>
+              <option value="shots">With screenshots</option>
             </select>
           </label>
           {setupNames.length > 0 && (
@@ -225,8 +256,7 @@ export function TradesPage({ params }: { params: URLSearchParams }) {
                       {t.closeTime ? formatDuration(t.closeTime - t.openTime) : '—'}
                     </td>
                     <td class="small">
-                      {[note?.setup, ...(note?.tags ?? [])].filter(Boolean).join(' · ')}
-                      {note?.notes ? ' ✎' : ''}
+                      <JournalMarks note={note} hasScreenshots={withShots.has(t.id)} />
                     </td>
                   </tr>
                 );

@@ -12,7 +12,7 @@ export type PairingStrategy =
   /** One trade per broker position id (MT5 hedging accounts). */
   | 'position-id';
 
-export type ImportSource = 'motivewave-csv' | 'mt5-report' | 'generic-csv';
+export type ImportSource = 'motivewave-csv' | 'mt5-report' | 'generic-csv' | 'manual';
 
 export type AccountKind = 'prop-evaluation' | 'prop-funded' | 'live' | 'demo' | 'personal';
 export type AccountStatus = 'active' | 'passed' | 'failed' | 'closed';
