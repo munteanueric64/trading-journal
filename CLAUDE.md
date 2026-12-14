@@ -78,3 +78,11 @@ Time,Action,Quantity,Price,Commission,Fill Id`. Time like `09/15/2026 18:39:18.8
 - **MT5 Trade History Report (XLSX/HTML):** single sheet with sections `Positions`,
   `Orders`, `Deals`, `Results` stacked vertically; header rows repeat column names
   (`Time`, `Price` twice in Positions). Parse by column index, not by filtered values.
+  XML parts inside the XLSX are **UTF-16 LE** (BOM `FF FE`). Times have no offset → the
+  account's server timezone is required. Trades come from `Positions` (open + close fill per
+  position, broker profit/commission/swap used as-is); `Deals` balance rows → first deposit is
+  the starting balance, later ones become ledger entries. `Results` figures are kept as
+  `reported` and the importer warns if positions don't add up. The `Name:` row (account
+  holder) is never read. `S / L` is the *last* stop, so it is not used as the initial stop.
+- **Verification habit:** every importer has an end-to-end test (sample → DB → trades →
+  balance) whose expected values are computed independently from the sample.
