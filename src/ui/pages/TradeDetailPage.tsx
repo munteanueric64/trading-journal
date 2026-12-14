@@ -1,14 +1,9 @@
 import type { ComponentChildren } from 'preact';
-import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
-import {
-  addScreenshot,
-  deleteScreenshot,
-  saveAnnotation,
-  updateScreenshotCaption,
-  type AnnotationInput,
-} from '../../db/annotations';
+import { useEffect, useRef, useState } from 'preact/hooks';
+import { saveAnnotation, type AnnotationInput } from '../../db/annotations';
 import { tradeRisk } from '../../domain/risk';
-import type { Screenshot, TradeAnnotation } from '../../domain/types';
+import type { TradeAnnotation } from '../../domain/types';
+import { Screenshots } from '../components/Screenshots';
 import { db, useLiveQuery } from '../db';
 import {
   formatDateTime,
@@ -120,7 +115,7 @@ export function TradeDetailPage({ id }: { id: string }) {
         />
       )}
 
-      <Screenshots tradeId={id} />
+      <Screenshots target={{ tradeId: id }} />
 
       <div class="card table-wrap">
         <h2>Executions</h2>
@@ -412,129 +407,6 @@ function AnnotationEditor(props: {
           />
         </label>
       </div>
-    </div>
-  );
-}
-
-function useObjectUrls(shots: readonly Screenshot[]): Map<string, string> {
-  const urls = useMemo(
-    () => new Map(shots.map((s) => [s.id, URL.createObjectURL(s.blob)])),
-    [shots],
-  );
-  useEffect(() => () => urls.forEach((u) => URL.revokeObjectURL(u)), [urls]);
-  return urls;
-}
-
-function Screenshots({ tradeId }: { tradeId: string }) {
-  const shots =
-    useLiveQuery(
-      () => db.screenshots.where('tradeId').equals(tradeId).sortBy('createdAt'),
-      [tradeId],
-    ) ?? [];
-  const urls = useObjectUrls(shots);
-  const [over, setOver] = useState(false);
-  const [open, setOpen] = useState<string | undefined>(undefined);
-  const [error, setError] = useState('');
-
-  const addFiles = async (files: Iterable<File>) => {
-    setError('');
-    const images = [...files].filter((f) => f.type.startsWith('image/'));
-    if (!images.length) {
-      setError('Only images can be attached.');
-      return;
-    }
-    for (const blob of images) await addScreenshot(db, { tradeId, blob });
-  };
-
-  useEffect(() => {
-    const onPaste = (e: ClipboardEvent) => {
-      const files = [...(e.clipboardData?.files ?? [])].filter((f) => f.type.startsWith('image/'));
-      if (!files.length) return;
-      e.preventDefault();
-      void addFiles(files);
-    };
-    document.addEventListener('paste', onPaste);
-    return () => document.removeEventListener('paste', onPaste);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tradeId]);
-
-  const openShot = shots.find((s) => s.id === open);
-  useEffect(() => {
-    if (!open) return;
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(undefined);
-    document.addEventListener('keydown', onKey);
-    return () => document.removeEventListener('keydown', onKey);
-  }, [open]);
-
-  return (
-    <div class="card">
-      <h2>Screenshots</h2>
-      <label
-        class={`dropzone${over ? ' over' : ''}`}
-        onDragOver={(e) => {
-          e.preventDefault();
-          setOver(true);
-        }}
-        onDragLeave={() => setOver(false)}
-        onDrop={(e) => {
-          e.preventDefault();
-          setOver(false);
-          if (e.dataTransfer?.files) void addFiles(e.dataTransfer.files);
-        }}
-      >
-        <input
-          type="file"
-          accept="image/*"
-          multiple
-          hidden
-          onChange={(e) => {
-            const files = e.currentTarget.files;
-            if (files) void addFiles(files);
-            e.currentTarget.value = '';
-          }}
-        />
-        Paste (Ctrl+V), drop or click to add chart screenshots
-      </label>
-      {error && <p class="loss small">{error}</p>}
-      {shots.length > 0 && (
-        <div class="shots">
-          {shots.map((s) => (
-            <figure key={s.id}>
-              <button type="button" class="thumb" onClick={() => setOpen(s.id)}>
-                <img src={urls.get(s.id)} alt={s.caption ?? 'Trade screenshot'} />
-              </button>
-              <figcaption class="row">
-                <input
-                  value={s.caption ?? ''}
-                  placeholder="Caption"
-                  aria-label="Caption"
-                  onBlur={(e) => {
-                    if (e.currentTarget.value.trim() !== (s.caption ?? '')) {
-                      void updateScreenshotCaption(db, s.id, e.currentTarget.value);
-                    }
-                  }}
-                />
-                <button
-                  type="button"
-                  class="danger"
-                  aria-label="Delete screenshot"
-                  onClick={() => {
-                    if (confirm('Delete this screenshot?')) void deleteScreenshot(db, s.id);
-                  }}
-                >
-                  ×
-                </button>
-              </figcaption>
-            </figure>
-          ))}
-        </div>
-      )}
-      {openShot && (
-        <div class="lightbox" role="dialog" aria-modal="true" onClick={() => setOpen(undefined)}>
-          <img src={urls.get(openShot.id)} alt={openShot.caption ?? 'Trade screenshot'} />
-          {openShot.caption && <p>{openShot.caption}</p>}
-        </div>
-      )}
     </div>
   );
 }
