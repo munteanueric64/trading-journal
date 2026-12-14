@@ -1,3 +1,4 @@
+import { applyUpdate, updateAvailable } from '../pwa/register';
 import { location, ROUTES, href } from './router';
 import { AccountsPage } from './pages/AccountsPage';
 import { CalendarPage } from './pages/CalendarPage';
@@ -26,6 +27,14 @@ export function App() {
           ))}
         </nav>
       </header>
+      {updateAvailable.value && (
+        <div class="update-bar" role="status">
+          A new version of the journal is available.
+          <button class="primary" onClick={applyUpdate}>
+            Reload
+          </button>
+        </div>
+      )}
       <main class="container">
         {route === 'dashboard' && <DashboardPage />}
         {route === 'trades' && <TradesPage params={params} />}
