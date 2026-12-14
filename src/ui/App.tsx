@@ -1,8 +1,32 @@
+import { location, ROUTES, href } from './router';
+import { AccountsPage } from './pages/AccountsPage';
+import { DashboardPage } from './pages/DashboardPage';
+import { ImportPage } from './pages/ImportPage';
+import { SettingsPage } from './pages/SettingsPage';
+import { TradesPage } from './pages/TradesPage';
+import './theme';
+
 export function App() {
+  const { route, params } = location.value;
   return (
-    <main class="container">
-      <h1>Trading Journal</h1>
-      <p>Your data stays in this browser. Nothing is uploaded.</p>
-    </main>
+    <>
+      <header class="topbar">
+        <span class="brand">Trading Journal</span>
+        <nav class="nav">
+          {ROUTES.map((r) => (
+            <a key={r.id} href={href(r.id)} class={r.id === route ? 'active' : ''}>
+              {r.label}
+            </a>
+          ))}
+        </nav>
+      </header>
+      <main class="container">
+        {route === 'dashboard' && <DashboardPage />}
+        {route === 'trades' && <TradesPage params={params} />}
+        {route === 'import' && <ImportPage />}
+        {route === 'accounts' && <AccountsPage params={params} />}
+        {route === 'settings' && <SettingsPage />}
+      </main>
+    </>
   );
 }

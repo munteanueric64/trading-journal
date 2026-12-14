@@ -136,3 +136,44 @@ export async function rebuildTrades(db: JournalDB, accountId: string): Promise<P
   });
   return warnings;
 }
+
+/** Updates an account and rebuilds its trades (commissions, pairing or trading day may change). */
+export async function updateAccount(
+  db: JournalDB,
+  id: string,
+  changes: Partial<NewAccount>,
+): Promise<PairingWarning[]> {
+  await db.accounts.update(id, changes);
+  return rebuildTrades(db, id);
+}
+
+/** Deletes an account with its fills, trades, trade annotations, ledger and import history. */
+export async function deleteAccount(db: JournalDB, id: string): Promise<void> {
+  await db.transaction(
+    'rw',
+    [db.accounts, db.fills, db.trades, db.annotations, db.ledger, db.importBatches],
+    async () => {
+      const tradeIds = await db.trades.where('accountId').equals(id).primaryKeys();
+      await db.annotations.bulkDelete(tradeIds);
+      await db.trades.where('accountId').equals(id).delete();
+      await db.fills.where('accountId').equals(id).delete();
+      await db.ledger.where('accountId').equals(id).delete();
+      await db.importBatches.where('accountId').equals(id).delete();
+      await db.accounts.delete(id);
+    },
+  );
+}
+
+export async function addLedgerEntry(
+  db: JournalDB,
+  entry: Omit<LedgerEntry, 'id'>,
+): Promise<LedgerEntry> {
+  const row: LedgerEntry = { ...entry, id: newId() };
+  await db.ledger.add(row);
+  return row;
+}
+
+/** Rebuilds the trades of every account (e.g. after editing instrument specs). */
+export async function rebuildAllTrades(db: JournalDB): Promise<void> {
+  for (const id of await db.accounts.toCollection().primaryKeys()) await rebuildTrades(db, id);
+}

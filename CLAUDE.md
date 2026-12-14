@@ -39,7 +39,10 @@ src/
   domain/     pure logic: types, instruments, P&L, pairing (fills → trades), stats. No DOM, no DB.
   importers/  one module per source; each returns normalized fills (or closed positions).
   db/         Dexie schema + repositories.
-  ui/         Preact components and pages.
+  app/        app-level logic without UI (import planning: account matching, reconciliation).
+  ui/         Preact UI: db.ts (single Dexie instance + useLiveQuery hook), router.ts (hash
+              routes), theme.ts, format.ts, components/, pages/ (Dashboard, Trades, Import,
+              Accounts, Settings).
   styles/     CSS variables (light/dark tokens).
 bridge/       Python scripts run locally on Windows (MT5 export, Rithmic skeleton).
 samples/      anonymized example exports used by tests.
@@ -90,5 +93,7 @@ Time,Action,Quantity,Price,Commission,Fill Id`. Time like `09/15/2026 18:39:18.8
   `readHtmlTableGrid` turns it into the same grid as the XLSX, so one parser serves both.
 - **FivePercent (The5ers) MT5 server time:** observed UTC+2 in December 2026. Whether the
   summer offset follows EU or US DST is not verified yet.
+- **UI checks:** besides unit tests, drive the built app with Playwright (`npm run build`,
+  `npx vite preview`, import the files in `/samples` through the UI) before opening a UI PR.
 - **Verification habit:** every importer has an end-to-end test (sample → DB → trades →
   balance) whose expected values are computed independently from the sample.
