@@ -9,9 +9,6 @@ coverage/
 .env.*
 !.env.example
 
-# bridge output (real account data)
-bridge/output/
-bridge/.venv/
 __pycache__/
 *.pyc
 
