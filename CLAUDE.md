@@ -41,7 +41,7 @@ src/
   db/         Dexie schema + repositories.
   app/        app-level logic without UI (import planning: account matching, reconciliation).
   ui/         Preact UI: db.ts (single Dexie instance + useLiveQuery hook), router.ts (hash
-              routes), theme.ts, format.ts, components/, pages/ (Dashboard, Trades, TradeDetail, Calendar, Import,
+              routes), theme.ts, format.ts, icons.tsx, charts/, components/, pages/ (Dashboard, Trades, TradeDetail, Calendar, Import,
               AddTrade, Accounts, Settings).
   pwa/        service worker generator (used by vite.config.ts at build) + registration/update.
   styles/     CSS variables (light/dark tokens).
@@ -70,6 +70,16 @@ samples/      anonymized example exports used by tests.
   Trades are not exported (rebuilt after restore); screenshots are base64. Restore validates
   first, then replaces everything in one transaction. Bump `BACKUP_VERSION` and add a
   migration in `parseBackup` when the stored shape changes; never drop old versions.
+- **Look:** fixed dark sidebar (drawer under 900px) with "Add trade", light content area with
+  rounded white cards; purple accent; tokens in `styles/base.css` (light and dark). Inter is
+  bundled from `@fontsource-variable/inter` (latin subsets, `styles/fonts.css`): no font CDN.
+  Icons are inline SVG paths in `ui/icons.tsx`, drawn for this app. The layout was modelled on
+  screenshots of another journal; nothing was copied from it (see Clean-room).
+- **Dashboard (`ui/components/Overview.tsx`):** filters (range, account, symbol, setup) and a
+  `$ / R` switch (stored in localStorage), five KPI cards with small SVG figures
+  (`Gauges.tsx`, counts always printed), cumulative and daily charts, recent trades and a
+  month calendar (`MiniCalendar.tsx`); account cards with fees/payouts/ledger below. Pure
+  helpers in `app/dashboard.ts`. In R, only trades with a known risk count.
 - **Charts:** Chart.js, registered in `ui/charts/chartjs.ts` and loaded only via dynamic
   import (`ChartCanvas`), so it stays out of the main bundle. Colors come from the CSS
   tokens and rebuild on theme change. One y-axis per chart; profit/loss also shown by sign

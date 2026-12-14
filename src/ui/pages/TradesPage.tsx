@@ -236,7 +236,9 @@ export function TradesPage({ params }: { params: URLSearchParams }) {
                     <td>
                       <a href={href('trade', { id: t.id })}>{t.symbol}</a>
                     </td>
-                    <td class={t.direction === 'long' ? 'profit' : 'loss'}>{t.direction}</td>
+                    <td>
+                      <span class={`side-badge ${t.direction}`}>{t.direction}</span>
+                    </td>
                     <td class="num">{formatNumber(t.maxPosition)}</td>
                     <td class="num">{formatPrice(t.avgEntry)}</td>
                     <td class="num">{formatPrice(t.avgExit)}</td>

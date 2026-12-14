@@ -11,7 +11,7 @@ import { tradeStats } from '../../domain/stats';
 import type { Account, LedgerEntry } from '../../domain/types';
 import type { StoredTrade } from '../../db/schema';
 import { downloadBackup } from '../backup';
-import { Performance } from '../components/Performance';
+import { Overview } from '../components/Overview';
 import { LedgerForm } from '../components/LedgerForm';
 import { Sparkline } from '../components/Sparkline';
 import { db, useLiveQuery } from '../db';
@@ -64,10 +64,21 @@ export function DashboardPage() {
   }
 
   const business = propBusinessSummary(ledger);
+  const activeIds = new Set(active.map((a) => a.id));
+  const activeTrades = trades.filter((t) => activeIds.has(t.accountId));
   return (
     <>
-      <h1>Dashboard</h1>
       {backupDue && <BackupReminder lastBackupAt={lastBackupAt} />}
+      <Overview
+        accounts={active}
+        trades={activeTrades}
+        ledger={ledger}
+        annotations={annotations}
+        instruments={instruments}
+      />
+      <h2 id="account-details" class="section-title">
+        Accounts
+      </h2>
       {(business.fees > 0 || business.payouts > 0) && (
         <div class="card">
           <h2>Prop firms overall</h2>
@@ -96,12 +107,6 @@ export function DashboardPage() {
           />
         ))}
       </div>
-      <Performance
-        accounts={active}
-        trades={trades.filter((t) => active.some((a) => a.id === t.accountId))}
-        annotations={annotations}
-        instruments={instruments}
-      />
     </>
   );
 }
@@ -256,7 +261,7 @@ function LedgerTable({ account, ledger }: { account: Account; ledger: LedgerEntr
 function BackupReminder({ lastBackupAt }: { lastBackupAt: number | undefined }) {
   const [busy, setBusy] = useState(false);
   return (
-    <div class="notice row">
+    <div class="notice info row">
       <span>
         {lastBackupAt ? `Last backup ${formatDateTime(lastBackupAt)}.` : 'You have no backup yet.'}{' '}
         Your journal exists only in this browser.

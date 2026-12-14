@@ -15,7 +15,8 @@ Built for futures order-flow trading (MotiveWave on Rithmic) and MT5 CFD/FX acco
 - Trade log with filters (incl. not journaled / with screenshots), trade detail with notes,
   tags, setups, rating and screenshots
 - Manual trade entry with the journal and screenshots in one form (edit/delete later)
-- Dashboard: net P&L, win rate, profit factor, expectancy, avg win/loss, max drawdown, equity curve
+- Dashboard: filters, $ / R switch, net P&L, trade and day win %, profit factor, avg win/loss,
+  cumulative and daily P&L charts, recent trades, month calendar, account balances
 - Daily P&L calendar and daily journal
 - Full JSON backup/restore (including screenshots) with backup reminders
 - Light/dark theme, responsive layout, installable PWA (offline)

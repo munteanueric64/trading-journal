@@ -7,7 +7,7 @@ const HIDDEN_ROUTES: readonly Route[] = ['trade', 'add-trade'];
 /** Routes shown in the navigation bar. */
 export const ROUTES: readonly { id: Route; label: string }[] = [
   { id: 'dashboard', label: 'Dashboard' },
-  { id: 'trades', label: 'Trades' },
+  { id: 'trades', label: 'Trade log' },
   { id: 'calendar', label: 'Calendar' },
   { id: 'import', label: 'Import' },
   { id: 'accounts', label: 'Accounts' },
