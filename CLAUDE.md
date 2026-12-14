@@ -69,6 +69,11 @@ samples/      anonymized example exports used by tests.
   Trades are not exported (rebuilt after restore); screenshots are base64. Restore validates
   first, then replaces everything in one transaction. Bump `BACKUP_VERSION` and add a
   migration in `parseBackup` when the stored shape changes; never drop old versions.
+- **Charts:** Chart.js, registered in `ui/charts/chartjs.ts` and loaded only via dynamic
+  import (`ChartCanvas`), so it stays out of the main bundle. Colors come from the CSS
+  tokens and rebuild on theme change. One y-axis per chart; profit/loss also shown by sign
+  and position, never by color alone. Daily figures group trades by the trading day of
+  their open time (`domain/daily.ts`), the same day the Trades filter and calendar use.
 - **Pairing:** one central engine. Strategy `fifo-flat` (futures, MT5 netting: a trade
   runs from flat to flat; reversal fills are split) and `position-id` (MT5 hedging).
 - **Dedup:** fill id = hash(account, source, external id); fallback hash of fields +

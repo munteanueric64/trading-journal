@@ -11,6 +11,7 @@ import { tradeStats } from '../../domain/stats';
 import type { Account, LedgerEntry } from '../../domain/types';
 import type { StoredTrade } from '../../db/schema';
 import { downloadBackup } from '../backup';
+import { Performance } from '../components/Performance';
 import { LedgerForm } from '../components/LedgerForm';
 import { Sparkline } from '../components/Sparkline';
 import { db, useLiveQuery } from '../db';
@@ -19,13 +20,16 @@ import { href } from '../router';
 
 export function DashboardPage() {
   const data = useLiveQuery(async () => {
-    const [accounts, trades, ledger, lastBackup, reminder] = await Promise.all([
-      db.accounts.toArray(),
-      db.trades.toArray(),
-      db.ledger.toArray(),
-      db.settings.get(LAST_BACKUP_KEY),
-      db.settings.get(REMINDER_DAYS_KEY),
-    ]);
+    const [accounts, trades, ledger, lastBackup, reminder, annotations, instruments] =
+      await Promise.all([
+        db.accounts.toArray(),
+        db.trades.toArray(),
+        db.ledger.toArray(),
+        db.settings.get(LAST_BACKUP_KEY),
+        db.settings.get(REMINDER_DAYS_KEY),
+        db.annotations.toArray(),
+        db.instruments.toArray(),
+      ]);
     const backupDue = isBackupDue(
       lastBackup?.value as number | undefined,
       (reminder?.value as number | undefined) ?? DEFAULT_REMINDER_DAYS,
@@ -36,12 +40,14 @@ export function DashboardPage() {
       accounts,
       trades,
       ledger,
+      annotations,
+      instruments,
       backupDue,
       lastBackupAt: lastBackup?.value as number | undefined,
     };
   });
   if (!data) return null;
-  const { accounts, trades, ledger, backupDue, lastBackupAt } = data;
+  const { accounts, trades, ledger, annotations, instruments, backupDue, lastBackupAt } = data;
   const active = accounts.filter((a) => !a.archived).sort((a, b) => a.name.localeCompare(b.name));
 
   if (active.length === 0) {
@@ -90,6 +96,12 @@ export function DashboardPage() {
           />
         ))}
       </div>
+      <Performance
+        accounts={active}
+        trades={trades.filter((t) => active.some((a) => a.id === t.accountId))}
+        annotations={annotations}
+        instruments={instruments}
+      />
     </>
   );
 }

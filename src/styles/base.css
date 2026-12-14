@@ -434,6 +434,39 @@ tr.link:hover td {
   background: var(--surface-2);
 }
 
+.filters {
+  margin: 1.5rem 0 0.75rem;
+  flex-wrap: wrap;
+}
+
+.grid.charts {
+  margin-top: 1rem;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr));
+}
+
+.grid.charts .wide {
+  grid-column: 1 / -1;
+}
+
+.chart {
+  position: relative;
+  width: 100%;
+}
+
+.chart-sub {
+  margin: -0.5rem 0 0.75rem;
+}
+
+details summary {
+  cursor: pointer;
+  margin-top: 0.75rem;
+  color: var(--muted);
+}
+
+.kpi .value {
+  font-variant-numeric: normal;
+}
+
 @media (max-width: 600px) {
   .container {
     padding: 0.75rem;
