@@ -1,16 +1,6 @@
-import { useEffect, useMemo, useState } from 'preact/hooks';
-import { addScreenshot, deleteScreenshot, updateScreenshotCaption } from '../../db/annotations';
-import type { Screenshot } from '../../domain/types';
-import { db, useLiveQuery } from '../db';
-
-function useObjectUrls(shots: readonly Screenshot[]): Map<string, string> {
-  const urls = useMemo(
-    () => new Map(shots.map((s) => [s.id, URL.createObjectURL(s.blob)])),
-    [shots],
-  );
-  useEffect(() => () => urls.forEach((u) => URL.revokeObjectURL(u)), [urls]);
-  return urls;
-}
+import { useEffect, useState } from 'preact/hooks';
+import { call, list, screenshotUrl, uploadScreenshot } from '../api';
+import { useLiveQuery } from '../db';
 
 export type ScreenshotTarget = { tradeId: string } | { day: string };
 
@@ -25,13 +15,17 @@ export function Screenshots({
   const key = 'tradeId' in target ? `t:${target.tradeId}` : `d:${target.day}`;
   const shots =
     useLiveQuery(
-      () =>
-        'tradeId' in target
-          ? db.screenshots.where('tradeId').equals(target.tradeId).sortBy('createdAt')
-          : db.screenshots.where('day').equals(target.day).sortBy('createdAt'),
+      async () =>
+        (
+          await list(
+            'screenshots',
+            'tradeId' in target
+              ? { field: 'tradeId', value: target.tradeId }
+              : { field: 'day', value: target.day },
+          )
+        ).sort((a, b) => a.createdAt - b.createdAt),
       [key],
     ) ?? [];
-  const urls = useObjectUrls(shots);
   const [over, setOver] = useState(false);
   const [open, setOpen] = useState<string | undefined>(undefined);
   const [error, setError] = useState('');
@@ -43,7 +37,11 @@ export function Screenshots({
       setError('Only images can be attached.');
       return;
     }
-    for (const blob of images) await addScreenshot(db, { ...target, blob });
+    try {
+      for (const image of images) await uploadScreenshot(target, image);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    }
   };
 
   useEffect(() => {
@@ -101,7 +99,11 @@ export function Screenshots({
           {shots.map((s) => (
             <figure key={s.id}>
               <button type="button" class="thumb" onClick={() => setOpen(s.id)}>
-                <img src={urls.get(s.id)} alt={s.caption ?? 'Trade screenshot'} />
+                <img
+                  src={screenshotUrl(s.id)}
+                  loading="lazy"
+                  alt={s.caption ?? 'Trade screenshot'}
+                />
               </button>
               <figcaption class="row">
                 <input
@@ -110,7 +112,7 @@ export function Screenshots({
                   aria-label="Caption"
                   onBlur={(e) => {
                     if (e.currentTarget.value.trim() !== (s.caption ?? '')) {
-                      void updateScreenshotCaption(db, s.id, e.currentTarget.value);
+                      void call('updateScreenshotCaption', s.id, e.currentTarget.value);
                     }
                   }}
                 />
@@ -119,7 +121,7 @@ export function Screenshots({
                   class="danger"
                   aria-label="Delete screenshot"
                   onClick={() => {
-                    if (confirm('Delete this screenshot?')) void deleteScreenshot(db, s.id);
+                    if (confirm('Delete this screenshot?')) void call('deleteScreenshot', s.id);
                   }}
                 >
                   ×
@@ -131,7 +133,7 @@ export function Screenshots({
       )}
       {openShot && (
         <div class="lightbox" role="dialog" aria-modal="true" onClick={() => setOpen(undefined)}>
-          <img src={urls.get(openShot.id)} alt={openShot.caption ?? 'Trade screenshot'} />
+          <img src={screenshotUrl(openShot.id)} alt={openShot.caption ?? 'Trade screenshot'} />
           {openShot.caption && <p>{openShot.caption}</p>}
         </div>
       )}

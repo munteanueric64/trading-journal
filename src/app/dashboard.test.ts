@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { StoredTrade } from '../db/schema';
+import type { StoredTrade } from './records';
 import { cumulative, dailyValues, filterTrades, tradeValue } from './dashboard';
 
 const trade = (id: string, extra: Partial<StoredTrade>): StoredTrade =>

@@ -1,4 +1,4 @@
-import type { ImportedFill, ImportedLedgerEntry } from '../db/repository';
+import type { ImportedFill, ImportedLedgerEntry } from '../app/records';
 import { roundMoney } from '../domain/money';
 import type { Side } from '../domain/types';
 import { decodeText } from './shared/csv';

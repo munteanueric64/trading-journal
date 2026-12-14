@@ -1,9 +1,9 @@
-import 'fake-indexeddb/auto';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import type { ManualTradeInput } from '../domain/manualTrade';
+import type { ManualTradeInput } from '../../src/domain/manualTrade';
+import { addScreenshot } from './annotations';
 import { deleteManualTrade, loadManualTrade, saveManualTrade } from './manualTrades';
 import { createAccount, importFills, type NewAccount } from './repository';
-import { JournalDB } from './schema';
+import { Store } from '../schema';
 
 const account: NewAccount = {
   name: 'Eval',
@@ -29,20 +29,18 @@ const input: ManualTradeInput = {
   exitPrice: 6004.25,
 };
 
-let db: JournalDB;
+let db: Store;
 let counter = 0;
 let accountId: string;
 
 beforeEach(async () => {
   counter += 1;
-  db = new JournalDB(`manual-${counter}`);
-  await db.open();
+  db = Store.open(':memory:');
   accountId = (await createAccount(db, account)).id;
 });
 
 afterEach(async () => {
   db.close();
-  await db.delete();
 });
 
 describe('saveManualTrade', () => {
@@ -51,16 +49,16 @@ describe('saveManualTrade', () => {
       accountId,
       input,
       annotation: { setup: 'ORB', tags: ['A+'], notes: 'Clean break' },
-      screenshots: [new Blob(['png'], { type: 'image/png' })],
     });
+    addScreenshot(db, { tradeId: tradeId! }, { mime: 'image/png', data: new Uint8Array([1]) });
     const trade = await db.trades.get(tradeId!);
     // 4.25 × 2 × $5 = 42.50 gross; schedule 0.5/side × 2 contracts × 2 sides = 2.
     expect(trade).toMatchObject({ grossPnl: 42.5, commissions: 2, netPnl: 40.5, status: 'closed' });
     expect(tradeId).toBe(`${accountId}|manual|manual:${key}:open`);
     expect(await db.annotations.get(tradeId!)).toMatchObject({ setup: 'ORB', tags: ['A+'] });
-    expect(await db.screenshots.where('tradeId').equals(tradeId!).count()).toBe(1);
+    expect(await db.screenshots.where('tradeId', tradeId!).length).toBe(1);
     expect(await db.setups.count()).toBe(1);
-    const batches = await db.importBatches.toArray();
+    const batches = await db.importBatches.all();
     expect(batches.map((b) => [b.source, b.fileName])).toEqual([
       ['manual', 'Manual: MESZ6 long 2'],
     ]);
@@ -100,8 +98,8 @@ describe('saveManualTrade', () => {
       accountId,
       input,
       annotation: { tags: ['x'] },
-      screenshots: [new Blob(['png'])],
     });
+    addScreenshot(db, { tradeId: tradeId! }, { mime: 'image/png', data: new Uint8Array([1]) });
     await deleteManualTrade(db, accountId, key);
     expect(await db.trades.count()).toBe(0);
     expect(await db.fills.count()).toBe(0);

@@ -1,10 +1,10 @@
 import type { TradeAnnotation } from '../../domain/types';
-import { db, useLiveQuery } from '../db';
+import { screenshotTradeIds } from '../api';
+import { useLiveQuery } from '../db';
 
-/** Ids of the trades that have at least one screenshot (index keys only, no image data). */
+/** Ids of the trades that have at least one screenshot (metadata only, no image data). */
 export function useScreenshotTradeIds(): Set<string> {
-  const keys = useLiveQuery(() => db.screenshots.orderBy('tradeId').uniqueKeys());
-  return new Set((keys ?? []).map(String));
+  return useLiveQuery(screenshotTradeIds) ?? new Set();
 }
 
 /** Setup and tags of a trade, plus ✎ when it has notes and 📷 when it has screenshots. */

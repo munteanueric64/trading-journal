@@ -1,4 +1,3 @@
-import 'fake-indexeddb/auto';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
   addLedgerEntry,
@@ -8,10 +7,10 @@ import {
   rebuildTrades,
   undoImport,
   updateAccount,
-  type ImportedFill,
   type NewAccount,
 } from './repository';
-import { JournalDB } from './schema';
+import type { ImportedFill } from '../../src/app/records';
+import { Store } from '../schema';
 
 const futuresAccount: NewAccount = {
   name: 'Eval 25K',
@@ -52,18 +51,16 @@ function fill(
   };
 }
 
-let db: JournalDB;
+let db: Store;
 let dbCounter = 0;
 
 beforeEach(async () => {
   dbCounter += 1;
-  db = new JournalDB(`test-${dbCounter}`);
-  await db.open();
+  db = Store.open(':memory:');
 });
 
 afterEach(async () => {
   db.close();
-  await db.delete();
 });
 
 describe('JournalDB', () => {
@@ -88,7 +85,7 @@ describe('importFills', () => {
     expect(warnings).toEqual([]);
     expect(batch).toMatchObject({ totalFills: 2, addedFills: 2, duplicateFills: 0 });
 
-    const trades = await db.trades.where('accountId').equals(account.id).toArray();
+    const trades = await db.trades.where('accountId', account.id);
     expect(trades).toHaveLength(1);
     expect(trades[0]).toMatchObject({
       grossPnl: 20,
@@ -208,7 +205,7 @@ describe('rebuildTrades', () => {
         fill('sell', 1, 7001, '2026-12-09T14:01:00Z'),
       ],
     });
-    const [trade] = await db.trades.toArray();
+    const [trade] = await db.trades.all();
     await db.annotations.put({
       tradeId: trade!.id,
       tags: ['absorption'],
@@ -216,10 +213,10 @@ describe('rebuildTrades', () => {
       updatedAt: 1,
     });
 
-    await db.accounts.update(account.id, { commissions: { MES: 1 } });
+    db.accounts.put({ ...db.accounts.get(account.id)!, commissions: { MES: 1 } });
     await rebuildTrades(db, account.id);
 
-    const [rebuilt] = await db.trades.toArray();
+    const [rebuilt] = await db.trades.all();
     expect(rebuilt!.id).toBe(trade!.id);
     expect(rebuilt!.commissions).toBe(2);
     expect((await db.annotations.get(trade!.id))?.notes).toBe('good read');
@@ -227,7 +224,7 @@ describe('rebuildTrades', () => {
 
   it('uses instrument specs edited by the user', async () => {
     const account = await createAccount(db, futuresAccount);
-    await db.instruments.update('MES', { pointValue: 10 });
+    db.instruments.put({ ...db.instruments.get('MES')!, pointValue: 10 });
     await importFills(db, {
       accountId: account.id,
       source: 'motivewave-csv',
@@ -237,7 +234,7 @@ describe('rebuildTrades', () => {
         fill('sell', 1, 7001, '2026-12-09T14:01:00Z'),
       ],
     });
-    expect((await db.trades.toArray())[0]!.grossPnl).toBe(10);
+    expect((await db.trades.all())[0]!.grossPnl).toBe(10);
   });
 });
 
@@ -254,7 +251,7 @@ describe('account maintenance', () => {
       ],
     });
     await updateAccount(db, account.id, { commissions: { MES: 2 } });
-    expect((await db.trades.toArray())[0]!.netPnl).toBe(1);
+    expect((await db.trades.all())[0]!.netPnl).toBe(1);
   });
 
   it('deleteAccount removes only that account and its data', async () => {
@@ -278,22 +275,22 @@ describe('account maintenance', () => {
         affectsBalance: false,
       });
     }
-    const dropTrade = (await db.trades.where('accountId').equals(drop.id).first())!;
+    const dropTrade = (await db.trades.where('accountId', drop.id)[0])!;
     await db.annotations.put({ tradeId: dropTrade.id, tags: [], updatedAt: 1 });
-    const keepTrade = (await db.trades.where('accountId').equals(keep.id).first())!;
-    const image = new Blob(['png'], { type: 'image/png' });
-    await db.screenshots.bulkAdd([
-      { id: 's1', tradeId: dropTrade.id, blob: image, createdAt: 1 },
-      { id: 's2', tradeId: keepTrade.id, blob: image, createdAt: 1 },
+    const keepTrade = (await db.trades.where('accountId', keep.id)[0])!;
+    const image = { mime: 'image/png', data: new Uint8Array([1, 2]) };
+    db.screenshots.insertMany([
+      { id: 's1', tradeId: dropTrade.id, ...image, createdAt: 1 },
+      { id: 's2', tradeId: keepTrade.id, ...image, createdAt: 1 },
     ]);
 
     await deleteAccount(db, drop.id);
-    expect((await db.accounts.toArray()).map((a) => a.name)).toEqual(['Eval 25K']);
+    expect((await db.accounts.all()).map((a) => a.name)).toEqual(['Eval 25K']);
     expect(await db.trades.count()).toBe(1);
     expect(await db.fills.count()).toBe(2);
     expect(await db.ledger.count()).toBe(1);
     expect(await db.importBatches.count()).toBe(1);
     expect(await db.annotations.count()).toBe(0);
-    expect(await db.screenshots.toCollection().primaryKeys()).toEqual(['s2']);
+    expect(await db.screenshots.all().map((r) => r.id)).toEqual(['s2']);
   });
 });

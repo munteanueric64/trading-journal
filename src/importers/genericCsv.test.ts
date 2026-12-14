@@ -1,8 +1,7 @@
-import 'fake-indexeddb/auto';
 import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { createAccount, importFills } from '../db/repository';
-import { JournalDB } from '../db/schema';
+import { createAccount, importFills } from '../../server/store/repository';
+import { Store } from '../../server/schema';
 import { computeBalance } from '../domain/balance';
 import { DEFAULT_INSTRUMENTS } from '../domain/instruments';
 import {
@@ -204,14 +203,12 @@ describe('parseGenericCsv', () => {
 });
 
 describe('generic CSV end to end (sample → DB → trades → balance)', () => {
-  let db: JournalDB;
+  let db: Store;
   beforeEach(async () => {
-    db = new JournalDB('generic-e2e');
-    await db.open();
+    db = Store.open(':memory:');
   });
   afterEach(async () => {
     db.close();
-    await db.delete();
   });
 
   it('matches the values computed by hand from the sample', async () => {
@@ -237,9 +234,9 @@ describe('generic CSV end to end (sample → DB → trades → balance)', () => 
       fills: parsed.accounts[0]!.fills,
     };
     await importFills(db, request);
-    const trades = (await db.trades.where('accountId').equals(account.id).sortBy('openTime')).map(
-      (t) => [t.root, t.direction, t.grossPnl, t.commissions, t.netPnl],
-    );
+    const trades = db.trades
+      .where('accountId', account.id, 'openTime')
+      .map((t) => [t.root, t.direction, t.grossPnl, t.commissions, t.netPnl]);
     // By hand (MES $5/pt, MNQ $2/pt):
     // 1 MES long 2 @6050.25 → 6052.75: +2.5 × 2 × 5 = 25.00, comm 1+1 → 23.00
     // 2 MNQ short 1 @21100.50 → 21110: −9.5 × 2 = −19.00, comm 0.5+0.5 → −20.00
@@ -254,7 +251,7 @@ describe('generic CSV end to end (sample → DB → trades → balance)', () => 
       ['MNQ', 'long', 10.5, 1, 9.5],
       ['MNQ', 'short', 8, 1, 7],
     ]);
-    const all = await db.trades.toArray();
+    const all = db.trades.all();
     const balance = computeBalance(account, all, []);
     expect(balance.balance).toBe(25047.5);
 

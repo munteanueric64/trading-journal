@@ -1,8 +1,9 @@
 # Trading Journal
 
-A personal trading journal that runs entirely in the browser. It is a static web app
-hosted on GitHub Pages; **all trade data stays in your browser (IndexedDB)** and is never
-uploaded anywhere.
+A personal trading journal that runs on your own computer: a small local server keeps
+everything in one **SQLite database file** and you use the journal in your browser at
+`http://127.0.0.1:5174`. Nothing is uploaded anywhere and the server only answers your own
+computer.
 
 Built for futures order-flow trading (MotiveWave on Rithmic) and MT5 CFD/FX accounts.
 
@@ -19,32 +20,62 @@ Built for futures order-flow trading (MotiveWave on Rithmic) and MT5 CFD/FX acco
   cumulative and daily P&L charts, recent trades, month calendar, account balances
 - Daily P&L calendar and daily journal
 - Full JSON backup/restore (including screenshots) with backup reminders
-- Light/dark theme, responsive layout, installable PWA (offline)
+- Light/dark theme, responsive layout
+- SQL views (`v_trades`, `v_days`) for your own analysis in any SQLite tool
+
+## Install and start (Windows)
+
+1. Install **Node.js LTS** (22.13 or newer) from [nodejs.org](https://nodejs.org).
+2. Get this repository: `git clone https://github.com/munteanueric64/trading-journal.git`
+   (or **Code → Download ZIP** and unzip it).
+3. Double-click **`start-journal.bat`**. The first start installs the packages (a minute),
+   then the journal opens in your browser. Keep the black window open while you use the
+   journal; closing it stops the journal.
+
+To update: `git pull` (or download the ZIP again) and start `start-journal.bat`; it rebuilds
+the app. Your data is not in the program folder, so updates never touch it.
+
+On macOS/Linux: `npm ci && npm run build && npm start -- --open`.
 
 ## Your data
 
-- Data is stored in the browser's IndexedDB for the site you opened. Clearing site data
-  deletes it — **export a backup regularly** (Settings → Backup).
-- Never commit real broker exports to this repository. `/samples` contains only
-  synthetic/anonymized files.
+- Everything is in **`Documents\TradingJournal\journal.db`** (set the `TJ_DATA_DIR`
+  environment variable to use another folder; `TJ_PORT` changes the port, default 5174).
+  Screenshots are stored inside the database.
+- Every start copies the database to `TradingJournal\backups\journal-YYYY-MM-DD.db` (once
+  a day, the last 14 are kept). **Settings → Backup** downloads everything as one JSON file;
+  keep one somewhere else too (another disk or cloud folder).
+- **Moving from the browser version** (the old GitHub Pages site): there, Settings →
+  Download backup; here, Settings → Restore from file. The format is the same.
+- Analysis: open `journal.db` in any SQLite tool (e.g. DB Browser for SQLite) and query the
+  views `v_trades` (one row per trade with its journal fields) and `v_days` (per account and
+  trading day). Example:
+
+  ```sql
+  SELECT setup, COUNT(*) AS trades, ROUND(SUM(net_pnl), 2) AS net
+  FROM v_trades GROUP BY setup ORDER BY net DESC;
+  ```
+
+- Never commit real broker exports or a `journal.db` to this repository. `/samples` contains
+  only synthetic/anonymized files.
 
 ## Development
 
-Requirements: Node.js 20+.
+Requirements: Node.js 22.13+ (the server uses the built-in `node:sqlite`).
 
 ```bash
 npm install
-npm run dev        # local dev server
-npm test           # unit tests (Vitest)
-npm run typecheck  # TypeScript strict check
-npm run build      # production build into dist/
-npm run check      # typecheck + test + build
+npm run build && npm start   # build the app and the server, start it on 127.0.0.1:5174
+npm run dev                  # UI with hot reload; /api goes to the running server
+npm test                     # unit tests (Vitest)
+npm run typecheck            # TypeScript strict check
+npm run check                # typecheck + test + build
 ```
 
-## Deployment
+## Demo
 
-Every push to `main` is deployed to GitHub Pages by `.github/workflows/deploy.yml`.
-One-time setup: repository **Settings → Pages → Build and deployment → Source: GitHub Actions**.
+The GitHub Pages site is the last browser-only version (data in the browser's IndexedDB).
+It stays online as a demo and is no longer updated.
 
 ## Getting data in
 

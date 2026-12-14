@@ -15,7 +15,7 @@ import { roundMoney } from '../../domain/money';
 import { tradeRisk } from '../../domain/risk';
 import { tradeStats } from '../../domain/stats';
 import type { Account, InstrumentSpec, LedgerEntry, TradeAnnotation } from '../../domain/types';
-import type { StoredTrade } from '../../db/schema';
+import type { StoredTrade } from '../../app/records';
 import { baseOptions, formatValue } from '../charts/options';
 import { formatMoney, formatNumber, formatPercent, formatR, pnlClass } from '../format';
 import { href, navigate } from '../router';

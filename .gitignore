@@ -27,3 +27,8 @@ Thumbs.db
 .vscode/*
 !.vscode/extensions.json
 .idea/
+dist-server/
+# Journal databases never belong in the repo
+*.db
+*.db-shm
+*.db-wal

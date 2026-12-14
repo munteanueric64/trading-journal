@@ -1,4 +1,3 @@
-import 'fake-indexeddb/auto';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
   BACKUP_TABLES,
@@ -6,40 +5,37 @@ import {
   backupFileName,
   base64ToBytes,
   bytesToBase64,
-  createBackup,
   isBackupDue,
   LAST_BACKUP_KEY,
-  markBackupDone,
   parseBackup,
-  restoreBackup,
   summarizeBackup,
-} from './backup';
-import { addLedgerEntry, createAccount, importFills, type ImportedFill } from './repository';
-import { JournalDB } from './schema';
+} from '../../src/app/backupFormat';
+import { createBackup, restoreBackup } from './backup';
+import type { ImportedFill } from '../../src/app/records';
+import { addLedgerEntry, createAccount, importFills } from './repository';
+import { Store } from '../schema';
 
 let counter = 0;
-const opened: JournalDB[] = [];
-async function freshDb(): Promise<JournalDB> {
+const opened: Store[] = [];
+async function freshDb(): Promise<Store> {
   counter += 1;
-  const db = new JournalDB(`backup-${counter}`);
-  await db.open();
+  const db = Store.open(':memory:');
   opened.push(db);
   return db;
 }
-let db: JournalDB;
+let db: Store;
 beforeEach(async () => {
   db = await freshDb();
 });
 afterEach(async () => {
   for (const d of opened.splice(0)) {
     d.close();
-    await d.delete();
   }
 });
 
 const IMAGE_BYTES = new Uint8Array(Array.from({ length: 300 }, (_, i) => i % 256));
 
-async function seed(target: JournalDB) {
+async function seed(target: Store) {
   const account = await createAccount(target, {
     name: 'Eval 25K',
     platform: 'motivewave',
@@ -84,34 +80,33 @@ async function seed(target: JournalDB) {
     amount: -99,
     affectsBalance: false,
   });
-  const tradeId = (await target.trades.orderBy('openTime').first())!.id;
+  const tradeId = target.trades.all('openTime')[0]!.id;
   await target.annotations.put({ tradeId, tags: ['absorption'], notes: 'note', updatedAt: 2 });
-  await target.screenshots.add({
+  target.screenshots.insert({
     id: 'shot1',
     tradeId,
-    blob: new Blob([IMAGE_BYTES], { type: 'image/png' }),
+    mime: 'image/png',
+    data: IMAGE_BYTES,
     caption: 'entry',
     createdAt: 3,
   });
-  await target.tags.add({ id: 'tag1', name: 'absorption', category: 'orderflow' });
-  await target.setups.add({ id: 'set1', name: 'ORB' });
+  await target.tags.insert({ id: 'tag1', name: 'absorption', category: 'orderflow' });
+  await target.setups.insert({ id: 'set1', name: 'ORB' });
   await target.journal.put({ day: '2026-12-09', preSession: 'plan', updatedAt: 4 });
   await target.settings.put({ key: 'backupReminderDays', value: 3 });
-  await markBackupDone(target, 5);
+  target.settings.put({ key: LAST_BACKUP_KEY, value: 5 });
   return account;
 }
 
-async function dump(target: JournalDB) {
+async function dump(target: Store) {
   const out: Record<string, unknown[]> = {};
   for (const name of [...BACKUP_TABLES, 'trades'] as const) {
-    out[name] = await target.table(name).toArray();
+    out[name] = target[name].all();
   }
-  out.screenshots = await Promise.all(
-    (out.screenshots as { blob: Blob }[]).map(async (s) => ({
-      ...s,
-      blob: [s.blob.type, [...new Uint8Array(await s.blob.arrayBuffer())]],
-    })),
-  );
+  out.screenshots = (out.screenshots as { data: Uint8Array }[]).map((s) => ({
+    ...s,
+    data: [...s.data],
+  }));
   return out;
 }
 

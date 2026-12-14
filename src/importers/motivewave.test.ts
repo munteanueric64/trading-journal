@@ -1,8 +1,7 @@
-import 'fake-indexeddb/auto';
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { createAccount, importFills } from '../db/repository';
-import { JournalDB } from '../db/schema';
+import { createAccount, importFills } from '../../server/store/repository';
+import { Store } from '../../server/schema';
 import { computeBalance } from '../domain/balance';
 import { DEFAULT_INSTRUMENTS } from '../domain/instruments';
 import { motiveWaveImporter, parseMotiveWaveTime } from './motivewave';
@@ -143,7 +142,7 @@ describe('motiveWaveImporter.parse', () => {
 
 describe('MotiveWave sample end-to-end', () => {
   it('imports into an account and reconciles the expected balance', async () => {
-    const db = new JournalDB('mw-e2e');
+    const db = Store.open(':memory:');
     const acc = await createAccount(db, {
       name: 'Demo 25K',
       platform: 'motivewave',
@@ -165,7 +164,7 @@ describe('MotiveWave sample end-to-end', () => {
     });
     expect(warnings).toEqual([]);
 
-    const trades = await db.trades.orderBy('openTime').toArray();
+    const trades = db.trades.all('openTime');
     expect(trades).toHaveLength(9);
     expect(trades.every((t) => t.status === 'closed')).toBe(true);
     expect(trades.filter((t) => t.id.endsWith(':r'))).toHaveLength(1);
@@ -181,6 +180,5 @@ describe('MotiveWave sample end-to-end', () => {
     expect(summary.balance).toBe(25149.02);
 
     db.close();
-    await db.delete();
   });
 });

@@ -1,7 +1,6 @@
 import { useState } from 'preact/hooks';
-import { addLedgerEntry } from '../../db/repository';
 import type { Account, LedgerEntry, LedgerKind } from '../../domain/types';
-import { db } from '../db';
+import { call } from '../api';
 
 const KINDS: { value: LedgerKind; label: string; help: string }[] = [
   {
@@ -74,8 +73,8 @@ export function LedgerForm({ account, onDone }: { account: Account; onDone: () =
         e.preventDefault();
         const value = Number(amount);
         if (!Number.isFinite(value) || amount.trim() === '') return;
-        await addLedgerEntry(
-          db,
+        await call(
+          'addLedgerEntry',
           ledgerEntryFrom(account.id, kind, value, new Date(when).getTime(), deducted, note),
         );
         onDone();

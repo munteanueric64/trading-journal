@@ -1,17 +1,14 @@
-import 'fake-indexeddb/auto';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { guessMapping } from '../importers/genericCsv';
-import { deleteCsvPreset, loadCsvPresets, saveCsvPreset } from './csvPresets';
-import { JournalDB } from './schema';
+import { guessMapping } from '../../src/importers/genericCsv';
+import { deleteCsvPreset, loadCsvPresets, saveCsvPreset } from './settings';
+import { Store } from '../schema';
 
-let db: JournalDB;
+let db: Store;
 beforeEach(async () => {
-  db = new JournalDB('csv-presets');
-  await db.open();
+  db = Store.open(':memory:');
 });
 afterEach(async () => {
   db.close();
-  await db.delete();
 });
 
 describe('CSV presets', () => {

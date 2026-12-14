@@ -5,8 +5,6 @@ import {
   reconcile,
   type Reconciliation,
 } from '../../app/importPlan';
-import { loadCsvPresets, saveCsvPreset } from '../../db/csvPresets';
-import { createAccount, importFills, undoImport, updateAccount } from '../../db/repository';
 import { computeBalance } from '../../domain/balance';
 import type { Account } from '../../domain/types';
 import {
@@ -26,7 +24,8 @@ import {
 } from '../../importers/types';
 import { AccountForm } from '../components/AccountForm';
 import { CsvMapper } from '../components/CsvMapper';
-import { db, useLiveQuery } from '../db';
+import { call, csvPresets, get, list } from '../api';
+import { useLiveQuery } from '../db';
 import { formatDateTime, formatMoney, formatNumber } from '../format';
 import { href } from '../router';
 
@@ -47,7 +46,7 @@ interface Result {
 }
 
 async function knownRoots(): Promise<string[]> {
-  return (await db.instruments.toArray()).map((s) => s.root);
+  return (await list('instruments')).map((s) => s.root);
 }
 
 function errorText(e: unknown): string {
@@ -57,9 +56,11 @@ function errorText(e: unknown): string {
 }
 
 export function ImportPage() {
-  const accounts = useLiveQuery(() => db.accounts.toArray()) ?? [];
+  const accounts = useLiveQuery(() => list('accounts')) ?? [];
   const batches =
-    useLiveQuery(() => db.importBatches.orderBy('importedAt').reverse().limit(20).toArray()) ?? [];
+    useLiveQuery(async () =>
+      [...(await list('importBatches'))].sort((a, b) => b.importedAt - a.importedAt).slice(0, 20),
+    ) ?? [];
   const [pending, setPending] = useState<Pending | undefined>();
   const [error, setError] = useState('');
   const [results, setResults] = useState<Result[]>([]);
@@ -78,7 +79,7 @@ export function ImportPage() {
       if (!importer) {
         if (/\.(csv|txt|tsv)$/i.test(f.name)) {
           const text = decodeText(file.bytes);
-          const preset = findPreset(await loadCsvPresets(db), text);
+          const preset = findPreset(await csvPresets(), text);
           setMapping({ file, text, preset, roots: await knownRoots() });
           return;
         }
@@ -102,7 +103,7 @@ export function ImportPage() {
     if (!mapping) return;
     setError('');
     try {
-      if (presetName) await saveCsvPreset(db, presetName, m);
+      if (presetName) await call('saveCsvPreset', presetName, m);
       const importer = genericCsvImporter(m);
       const preview = importer.parse(mapping.file, { knownRoots: mapping.roots });
       setPending({ file: mapping.file, importer, preview });
@@ -125,24 +126,21 @@ export function ImportPage() {
       );
       if (!data) throw new ImportError('Account not found in the file');
       if (!target.externalIds.includes(data.externalAccountId)) {
-        await updateAccount(db, target.id, {
+        await call('updateAccount', target.id, {
           externalIds: [...target.externalIds, data.externalAccountId],
         });
       }
-      const { batch, warnings } = await importFills(db, {
+      const { batch, warnings } = await call('importFills', {
         accountId: target.id,
         source: parsed.source,
         fileName: pending.file.name,
         fills: data.fills,
         ledger: data.ledger,
       });
-      const account = (await db.accounts.get(target.id))!;
-      const trades = await db.trades.where('accountId').equals(target.id).toArray();
-      const summary = computeBalance(
-        account,
-        trades,
-        await db.ledger.where('accountId').equals(target.id).toArray(),
-      );
+      const account = (await get('accounts', target.id))!;
+      const byAccount = { field: 'accountId', value: target.id } as const;
+      const trades = await list('trades', byAccount);
+      const summary = computeBalance(account, trades, await list('ledger', byAccount));
       setResults((r) => [
         {
           fileName: pending.file.name,
@@ -193,8 +191,8 @@ export function ImportPage() {
         <strong>Drop a file here or click to choose</strong>
         <div class="muted small" style={{ marginTop: '0.5rem' }}>
           MotiveWave executions (.csv) · MT5 trade history report (.xlsx or .html) · any other CSV
-          of executions (you map the columns once). Files are read in your browser and never
-          uploaded.
+          of executions (you map the columns once). Files are read on this computer and never leave
+          it.
         </div>
         <input
           type="file"
@@ -331,7 +329,7 @@ export function ImportPage() {
                               `Undo the import of ${b.fileName}? Its ${b.addedFills} executions are removed.`,
                             )
                           )
-                            await undoImport(db, b.id);
+                            await call('undoImport', b.id);
                         }}
                       >
                         Undo
@@ -395,7 +393,7 @@ function TargetChooser({
             initial={accountFromHints(parsed)}
             submitLabel="Create account and import"
             onSubmit={async (acc) => {
-              const created = await createAccount(db, acc);
+              const created = await call('createAccount', acc);
               await onImport(created);
             }}
           />

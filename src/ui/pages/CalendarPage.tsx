@@ -1,13 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { localToday } from '../../app/dateRange';
-import { saveJournalEntry } from '../../db/journal';
-import type { StoredTrade } from '../../db/schema';
+import type { StoredTrade } from '../../app/records';
 import { addMonths, isDay, isMonth, monthGrid } from '../../domain/calendar';
 import { dailySummaries, type DaySummary } from '../../domain/daily';
 import { roundMoney } from '../../domain/money';
 import type { Account, JournalEntry } from '../../domain/types';
 import { Screenshots } from '../components/Screenshots';
-import { db, useLiveQuery } from '../db';
+import { annotationMap, byName, call, get, list } from '../api';
+import { useLiveQuery } from '../db';
 import { JournalMarks, useScreenshotTradeIds } from '../components/JournalMarks';
 import { formatMoney, formatPercent, formatPrice, formatTime, pnlClass } from '../format';
 import { href, navigate } from '../router';
@@ -56,25 +56,26 @@ export function CalendarPage({ params }: { params: URLSearchParams }) {
     navigate('calendar', next);
   };
 
-  const accounts = useLiveQuery(() => db.accounts.orderBy('name').toArray()) ?? [];
+  const accounts = useLiveQuery(() => list('accounts').then(byName)) ?? [];
   const weeks = useMemo(() => monthGrid(month), [month]);
   const first = weeks[0]![0]!;
   const last = weeks[weeks.length - 1]![6]!;
   const trades = useLiveQuery(
-    () =>
-      db.trades
-        .where('tradingDay')
-        .between(first, last, true, true)
-        .filter((t) => !accountId || t.accountId === accountId)
-        .toArray(),
+    async () =>
+      (await list('trades')).filter(
+        (t) =>
+          t.tradingDay >= first &&
+          t.tradingDay <= last &&
+          (!accountId || t.accountId === accountId),
+      ),
     [first, last, accountId],
   );
   const notes = useLiveQuery(
-    () => db.journal.where('day').between(first, last, true, true).toArray(),
+    async () => (await list('journal')).filter((e) => e.day >= first && e.day <= last),
     [first, last],
   );
   const dayShots = useLiveQuery(
-    () => db.screenshots.where('day').between(first, last, true, true).toArray(),
+    async () => (await list('screenshots')).filter((s) => s.day && s.day >= first && s.day <= last),
     [first, last],
   );
 
@@ -244,20 +245,15 @@ function DayPanel(props: {
 }) {
   const { day, accountId, accounts } = props;
   // Read by day (not from the month's notes): the selected day can lie outside the shown month.
-  const entry = useLiveQuery(() => db.journal.get(day).then((e) => e ?? null), [day]);
+  const entry = useLiveQuery(() => get('journal', day).then((e) => e ?? null), [day]);
   const trades = useLiveQuery(
-    () =>
-      db.trades
-        .where('tradingDay')
-        .equals(day)
+    async () =>
+      (await list('trades', { field: 'tradingDay', value: day }))
         .filter((t) => !accountId || t.accountId === accountId)
-        .sortBy('openTime'),
+        .sort((a, b) => a.openTime - b.openTime),
     [day, accountId],
   );
-  const annotations = useLiveQuery(async () => {
-    const ids = (trades ?? []).map((t) => t.id);
-    return new Map((await db.annotations.bulkGet(ids)).flatMap((a) => (a ? [[a.tradeId, a]] : [])));
-  }, [trades]);
+  const annotations = useLiveQuery(() => annotationMap((trades ?? []).map((t) => t.id)), [trades]);
   const withShots = useScreenshotTradeIds();
   const accountById = new Map(accounts.map((a) => [a.id, a]));
   const summary = dailySummaries(trades ?? [])[0];
@@ -374,7 +370,7 @@ function DailyJournal({ day, entry }: { day: string; entry: JournalEntry | undef
   const save = (d: typeof draft) => {
     window.clearTimeout(timer.current);
     timer.current = undefined;
-    saveJournalEntry(db, day, d).then(
+    call('saveJournalEntry', day, d).then(
       () => {
         if (latest.current === d) setStatus('saved');
       },

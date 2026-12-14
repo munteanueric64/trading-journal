@@ -1,8 +1,7 @@
-import 'fake-indexeddb/auto';
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { createAccount, importFills } from '../db/repository';
-import { JournalDB } from '../db/schema';
+import { createAccount, importFills } from '../../server/store/repository';
+import { Store } from '../../server/schema';
 import { computeBalance } from '../domain/balance';
 import { mt5ReportImporter, parseAccountLine, parseMt5ReportGrid, parseMt5Time } from './mt5Report';
 import { ImportError, type ImportFile } from './types';
@@ -206,7 +205,7 @@ describe('MT5 sample end-to-end', () => {
   it('imports trades and ledger and reproduces the reported balance', async () => {
     const parsed = mt5ReportImporter.parse(sample, options);
     const a = parsed.accounts[0]!;
-    const db = new JournalDB('mt5-e2e');
+    const db = Store.open(':memory:');
     const acc = await createAccount(db, {
       name: 'Demo 5K',
       platform: 'mt5',
@@ -229,11 +228,11 @@ describe('MT5 sample end-to-end', () => {
     });
     expect(warnings).toEqual([]);
 
-    const trades = await db.trades.toArray();
+    const trades = db.trades.all();
     expect(trades).toHaveLength(a.reported!.totalTrades!);
     expect(trades.every((t) => t.brokerPnl && t.status === 'closed')).toBe(true);
 
-    const summary = computeBalance(acc, trades, await db.ledger.toArray());
+    const summary = computeBalance(acc, trades, db.ledger.all());
     expect(summary.tradingPnl).toBe(a.reported!.netProfit);
     expect(summary.balance).toBe(a.reported!.balance);
 
@@ -246,9 +245,8 @@ describe('MT5 sample end-to-end', () => {
       ledger: a.ledger,
     });
     expect(again.batch.addedFills).toBe(0);
-    expect(await db.ledger.count()).toBe(1);
+    expect(db.ledger.count()).toBe(1);
 
     db.close();
-    await db.delete();
   });
 });

@@ -4,17 +4,18 @@ import {
   isBackupDue,
   LAST_BACKUP_KEY,
   REMINDER_DAYS_KEY,
-} from '../../db/backup';
+} from '../../app/backupFormat';
 import { computeBalance } from '../../domain/balance';
 import { propBusinessSummary } from '../../domain/business';
 import { tradeStats } from '../../domain/stats';
 import type { Account, LedgerEntry } from '../../domain/types';
-import type { StoredTrade } from '../../db/schema';
+import type { StoredTrade } from '../../app/records';
 import { downloadBackup } from '../backup';
 import { Overview } from '../components/Overview';
 import { LedgerForm } from '../components/LedgerForm';
 import { Sparkline } from '../components/Sparkline';
-import { db, useLiveQuery } from '../db';
+import { call, list, setting } from '../api';
+import { useLiveQuery } from '../db';
 import { formatDateTime, formatMoney, formatNumber, formatPercent, pnlClass } from '../format';
 import { href } from '../router';
 
@@ -22,17 +23,17 @@ export function DashboardPage() {
   const data = useLiveQuery(async () => {
     const [accounts, trades, ledger, lastBackup, reminder, annotations, instruments] =
       await Promise.all([
-        db.accounts.toArray(),
-        db.trades.toArray(),
-        db.ledger.toArray(),
-        db.settings.get(LAST_BACKUP_KEY),
-        db.settings.get(REMINDER_DAYS_KEY),
-        db.annotations.toArray(),
-        db.instruments.toArray(),
+        list('accounts'),
+        list('trades'),
+        list('ledger'),
+        setting<number>(LAST_BACKUP_KEY),
+        setting<number>(REMINDER_DAYS_KEY),
+        list('annotations'),
+        list('instruments'),
       ]);
     const backupDue = isBackupDue(
-      lastBackup?.value as number | undefined,
-      (reminder?.value as number | undefined) ?? DEFAULT_REMINDER_DAYS,
+      lastBackup,
+      reminder ?? DEFAULT_REMINDER_DAYS,
       Date.now(),
       accounts.length > 0,
     );
@@ -43,7 +44,7 @@ export function DashboardPage() {
       annotations,
       instruments,
       backupDue,
-      lastBackupAt: lastBackup?.value as number | undefined,
+      lastBackupAt: lastBackup,
     };
   });
   if (!data) return null;
@@ -58,7 +59,7 @@ export function DashboardPage() {
           Start by <a href={href('import')}>importing a file</a> (MotiveWave executions or an MT5
           history report) or <a href={href('accounts', { edit: 'new' })}>creating an account</a>.
         </p>
-        <p class="small">Your data stays in this browser.</p>
+        <p class="small">Your data stays on this computer, in the journal database.</p>
       </div>
     );
   }
@@ -245,7 +246,7 @@ function LedgerTable({ account, ledger }: { account: Account; ledger: LedgerEntr
               </td>
               <td>
                 {!e.batchId && (
-                  <button class="danger" onClick={() => db.ledger.delete(e.id)}>
+                  <button class="danger" onClick={() => void call('deleteLedgerEntry', e.id)}>
                     Delete
                   </button>
                 )}
@@ -264,7 +265,7 @@ function BackupReminder({ lastBackupAt }: { lastBackupAt: number | undefined }) 
     <div class="notice info row">
       <span>
         {lastBackupAt ? `Last backup ${formatDateTime(lastBackupAt)}.` : 'You have no backup yet.'}{' '}
-        Your journal exists only in this browser.
+        Keep a copy of your journal outside this computer too.
       </span>
       <span class="spacer" />
       <button

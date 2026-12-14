@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
-import { loadManualTrade, saveManualTrade } from '../../db/manualTrades';
 import { localToday } from '../../app/dateRange';
 import { buildSpecIndex, parseRoot } from '../../domain/instruments';
 import {
@@ -16,7 +15,8 @@ import {
   toInput,
   type JournalDraft,
 } from '../components/JournalFields';
-import { db, useLiveQuery } from '../db';
+import { byName, call, list, uploadScreenshot } from '../api';
+import { useLiveQuery } from '../db';
 import { formatMoney, formatNumber, pnlClass } from '../format';
 import { href, navigate } from '../router';
 
@@ -130,9 +130,9 @@ function blankForm(accounts: readonly Account[], params: URLSearchParams): Trade
 
 export function AddTradePage({ params }: { params: URLSearchParams }) {
   const editId = params.get('edit') ?? '';
-  const accounts = useLiveQuery(() => db.accounts.orderBy('name').toArray());
+  const accounts = useLiveQuery(() => list('accounts').then(byName));
   const editing = useLiveQuery(
-    () => (editId ? loadManualTrade(db, editId).then((r) => r ?? null) : Promise.resolve(null)),
+    () => (editId ? call('loadManualTrade', editId) : Promise.resolve(null)),
     [editId],
   );
   if (accounts === undefined || editing === undefined) return null;
@@ -175,9 +175,9 @@ function TradeEntry(props: {
   const [busy, setBusy] = useState(false);
   const [saved, setSaved] = useState<{ tradeId: string; label: string } | undefined>(undefined);
   const firstField = useRef<HTMLInputElement>(null);
-  const specRows = useLiveQuery(() => db.instruments.toArray());
+  const specRows = useLiveQuery(() => list('instruments'));
   const symbols = useLiveQuery(async () => {
-    const trades = await db.trades.where('accountId').equals(form.accountId).toArray();
+    const trades = [...(await list('trades', { field: 'accountId', value: form.accountId }))];
     trades.sort((a, b) => b.openTime - a.openTime);
     return [...new Set(trades.map((t) => t.symbol))];
   }, [form.accountId]);
@@ -248,10 +248,10 @@ function TradeEntry(props: {
     if (problems.length) return;
     setBusy(true);
     try {
-      const result = await saveManualTrade(db, {
+      const result = await call('saveManualTrade', {
         accountId: form.accountId,
         input,
-        ...(edit ? { key: edit.key } : { annotation: toInput(journal), screenshots: shots }),
+        ...(edit ? { key: edit.key } : { annotation: toInput(journal) }),
       });
       localStorage.setItem(
         LAST_KEY,
@@ -262,6 +262,9 @@ function TradeEntry(props: {
         }),
       );
       const tradeId = result.tradeId;
+      if (!edit && tradeId) {
+        for (const image of shots) await uploadScreenshot({ tradeId }, image);
+      }
       if (!another && tradeId) {
         navigate('trade', { id: tradeId });
         return;

@@ -4,7 +4,8 @@ import { tradeRisk } from '../../domain/risk';
 import { isJournaled } from '../../domain/journaled';
 import { tradeStats } from '../../domain/stats';
 import { JournalMarks, useScreenshotTradeIds } from '../components/JournalMarks';
-import { db, useLiveQuery } from '../db';
+import { byName, list } from '../api';
+import { useLiveQuery } from '../db';
 import {
   formatDuration,
   formatMoney,
@@ -22,10 +23,9 @@ type JournalFilter = 'all' | 'todo' | 'done' | 'shots';
 
 export function TradesPage({ params }: { params: URLSearchParams }) {
   const accountId = params.get('account') ?? '';
-  const accounts = useLiveQuery(() => db.accounts.orderBy('name').toArray()) ?? [];
+  const accounts = useLiveQuery(() => list('accounts').then(byName)) ?? [];
   const trades = useLiveQuery(
-    () =>
-      accountId ? db.trades.where('accountId').equals(accountId).toArray() : db.trades.toArray(),
+    () => list('trades', accountId ? { field: 'accountId', value: accountId } : undefined),
     [accountId],
   );
   const [from, setFrom] = useState('');
@@ -36,8 +36,8 @@ export function TradesPage({ params }: { params: URLSearchParams }) {
   const [setup, setSetup] = useState('');
   const [journal, setJournal] = useState<JournalFilter>('all');
   const withShots = useScreenshotTradeIds();
-  const annotationRows = useLiveQuery(() => db.annotations.toArray());
-  const specRows = useLiveQuery(() => db.instruments.toArray());
+  const annotationRows = useLiveQuery(() => list('annotations'));
+  const specRows = useLiveQuery(() => list('instruments'));
   const annotations = useMemo(
     () => new Map((annotationRows ?? []).map((a) => [a.tradeId, a])),
     [annotationRows],

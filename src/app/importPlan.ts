@@ -1,4 +1,4 @@
-import type { NewAccount } from '../db/repository';
+import type { NewAccount } from './records';
 import { roundMoney } from '../domain/money';
 import type { BalanceSummary } from '../domain/balance';
 import type { Account, CommissionSchedule } from '../domain/types';

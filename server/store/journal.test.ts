@@ -1,18 +1,15 @@
-import 'fake-indexeddb/auto';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { saveJournalEntry } from './journal';
-import { JournalDB } from './schema';
+import { Store } from '../schema';
 
-let db: JournalDB;
+let db: Store;
 let n = 0;
 beforeEach(async () => {
   n += 1;
-  db = new JournalDB(`journal-${n}`);
-  await db.open();
+  db = Store.open(':memory:');
 });
 afterEach(async () => {
   db.close();
-  await db.delete();
 });
 
 describe('saveJournalEntry', () => {
