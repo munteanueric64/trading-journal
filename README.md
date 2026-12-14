@@ -6,9 +6,9 @@ uploaded anywhere.
 
 Built for futures order-flow trading (MotiveWave on Rithmic) and MT5 CFD/FX accounts.
 
-> Status: early development (Phase 1 – MVP). See the [issues](../../issues) for progress.
+> Status: Phase 1 (MVP) done. See the [issues](../../issues) for what comes next.
 
-## Features (planned, Phase 1)
+## Features
 
 - Import: MotiveWave executions CSV, MT5 history report (XLSX/HTML), generic CSV with column mapping
 - Fill → trade reconstruction (FIFO, scale in/out, reversals; MT5 hedging by position)
@@ -43,11 +43,17 @@ npm run check      # typecheck + test + build
 Every push to `main` is deployed to GitHub Pages by `.github/workflows/deploy.yml`.
 One-time setup: repository **Settings → Pages → Build and deployment → Source: GitHub Actions**.
 
-## Local bridge (optional)
+## Getting data in
 
-`/bridge` will contain Python scripts that export history from a locally running MT5
-terminal into the journal's import format. Credentials are read only from environment
-variables / a local `.env` file and are never committed.
+There is no broker connection or local script: export the history from your platform and
+drop the file on the **Import** page.
+
+- **MotiveWave:** export the executions list as CSV (`Executions_*.csv`).
+- **MT5:** History tab → right click → Report → Excel (`.xlsx`) or HTML.
+- **Anything else:** a CSV of executions; map its columns once and save the mapping as a
+  preset.
+
+Re-importing a file (or an overlapping one) only adds new executions.
 
 ## License
 
