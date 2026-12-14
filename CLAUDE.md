@@ -83,6 +83,6 @@ Time,Action,Quantity,Price,Commission,Fill Id`. Time like `09/15/2026 18:39:18.8
   position, broker profit/commission/swap used as-is); `Deals` balance rows → first deposit is
   the starting balance, later ones become ledger entries. `Results` figures are kept as
   `reported` and the importer warns if positions don't add up. The `Name:` row (account
-  holder) is never read. `S / L` is the *last* stop, so it is not used as the initial stop.
+  holder) is never read. `S / L` is the _last_ stop, so it is not used as the initial stop.
 - **Verification habit:** every importer has an end-to-end test (sample → DB → trades →
   balance) whose expected values are computed independently from the sample.
