@@ -205,8 +205,8 @@
       <label>Nume<input name="name" required value="High Stakes 5K – Faza 1"></label>
       <label>Versiune program
         <select name="version">
-          <option value="new">High Stakes nou (10% / 5%)</option>
-          <option value="classic">High Stakes Classic (8% / 5%)</option>
+          <option value="classic">Țintă 8% / 5% (ca în panoul tău The5ers)</option>
+          <option value="new">Țintă 10% / 5%</option>
         </select>
       </label>
       <label>Etapă
@@ -267,7 +267,7 @@ let db = load();
 function load() {
   try { const d = JSON.parse(localStorage.getItem(KEY)); if (d && d.accounts) return d; } catch (e) {}
   const id = uid();
-  return { accounts: [{ id, name: "High Stakes 5K – Faza 1", version: "new", phase: "1", initial: 5000,
+  return { accounts: [{ id, name: "High Stakes 5K – Faza 1", version: "classic", phase: "1", initial: 5000,
            registeredAt: serverToday() }], trades: [], equity: [], currentId: id };
 }
 function save() { localStorage.setItem(KEY, JSON.stringify(db)); }
@@ -344,11 +344,10 @@ function compute(a) {
   const targetAmt = target !== null ? initial * target : null;
 
   // Inactivitate: de la înregistrare sau de la ultimul trade deschis/închis
-  const lastActivity = trades.reduce((m, t) => {
-    const o = t.openTime.slice(0, 10), c = t.closeTime.slice(0, 10);
-    return [m, o, c].sort().pop();
-  }, a.registeredAt);
-  const inactiveDays = daysBetween(lastActivity, today);
+  // Se numără zilele întregi (perioade de 24h) scurse de la ultimul trade, ca în panoul The5ers
+  const lastTs = trades.reduce((m, t) => [m, t.openTime, t.closeTime].sort().pop(), a.registeredAt + "T00:00");
+  const lastActivity = lastTs.replace("T", " ");
+  const inactiveDays = Math.max(0, Math.floor((serverNow() - Date.parse(lastTs + ":00Z")) / 86400e3));
 
   return { a, trades, initial, balance, gain, target, targetAmt, maxFloor, minBalanceEver, days, todayRow,
            profitableDays, breachDaily, breachMax, points, lastActivity, inactiveDays,
@@ -501,16 +500,17 @@ function renderRules(c) {
   const st = s => ({ oficial: '<span class="chip ok">oficial</span>', secundar: '<span class="chip warn">sursă secundară</span>', neclar: '<span class="chip bad">neclar</span>' }[s]);
   const rules = [
     ["Faze", "2 faze de evaluare, apoi cont finanțat. Fără limită de timp pentru finalizare.", "oficial"],
-    ["Țintă profit", `Nou: 10% (Faza 1), 5% (Faza 2). Classic: 8% / 5%. Contul tău (${phaseLabel(a)}): ${tgt}`, "oficial"],
-    ["Pierdere zilnică maximă", `5% din valoarea mai mare dintre balanța și echitatea de la închiderea zilei precedente (00:00 ora serverului, UTC+3). Pe contul de 5k, pornind de la 5.000 $: maxim 250 $, prag la 4.750 $. Depășirea închide contul imediat.`, "oficial"],
+    ["Țintă profit", `8% în Faza 1 (400 $ pe 5k), 5% în Faza 2 (250 $). Valoarea de 8% e confirmată de panoul tău The5ers; tradeventure dă 10% / 5% pentru o „versiune nouă”, deci verifică ținta Fazei 2 când ajungi acolo. Contul tău (${phaseLabel(a)}): ${tgt}`, "oficial"],
+    ["Pierdere zilnică maximă", `Confirmat de panoul tău: nivel = 95% din referință (4.923,56 $ = 95% × 5.182,69 $). Referința este valoarea mai mare dintre balanța și echitatea de la închiderea zilei precedente (00:00 ora serverului, UTC+3). Pe contul de 5k, pornind de la 5.000 $: maxim 250 $, prag la 4.750 $. Depășirea închide contul imediat.`, "oficial"],
     ["Pierdere maximă", `10% din balanța inițială, prag fix: ${money(c.maxFloor)}. Pragul nu urcă odată cu profitul.`, "oficial"],
-    ["Zile profitabile", `Minim 3 pe fază, fiecare cu cel puțin 0,5% din balanța inițială (${money(i * 0.005)}). Definiția exactă (minimul dintre balanța și echitatea de la miezul nopții) e dată explicit doar pentru Pro Growth.`, "oficial"],
+    ["Zile profitabile", `Minim 3 pe fază, fiecare cu cel puțin 0,5% din balanța inițială (${money(i * 0.005)}). În panoul The5ers apare sub eticheta „Consistency Rule”. Definiția exactă (minimul dintre balanța și echitatea de la miezul nopții) e dată explicit doar pentru Pro Growth.`, "oficial"],
     ["Inactivitate", "Contul expiră după 30 de zile consecutive fără tranzacționare. Numărătoarea începe de la înregistrare, nu de la primul trade.", "oficial"],
     ["Știri", "Fără execuții de ordine cu 2 minute înainte și după știrile cu impact mare. Lunefi afirmă că nu există restricții, dar Tradeventure citează direct The5ers.", "neclar"],
     ["Strategii interzise", "Tranzacționare de înaltă frecvență (HFT), pariuri unilaterale (one-sided bets), arbitraj. Copy trading: neclar, întreabă suportul.", "oficial"],
     ["Levier", "1:100", "oficial"],
     ["Poziții peste noapte / weekend", "Permise. Atenție: profitul nerealizat de la 00:00 ridică referința pentru limita zilnică a zilei următoare.", "secundar"],
     ["Cont finanțat: împărțirea profitului", "Începe de la 80%.", "oficial"],
+    ["Cont finanțat: scalare", "Conform panoului tău: 5.000 $ → 7.500 $ → 10.000 $ → 12.500 $ → 15.000 $ → 20.000 $ → … Condițiile pentru fiecare treaptă nu apar în surse.", "secundar"],
     ["Cont finanțat: frecvența plăților", "Tradeventure: la 2 săptămâni. Lunefi: lunar, cu prima cerere după 14 zile și minimum 150 $.", "neclar"],
     ["Cont finanțat: limite de pierdere", "Sursele nu precizează dacă rămân 5% / 10%. Jurnalul presupune aceleași valori.", "neclar"],
     ["Eligibilitate", "Rezidenții SUA nu sunt acceptați.", "oficial"],
