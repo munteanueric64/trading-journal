@@ -20,6 +20,8 @@ __pycache__/
 !samples/**/*.xlsx
 Executions_*.csv
 ReportHistory*
+!samples/**/Executions_*.csv
+!samples/**/ReportHistory*
 private/
 
 # OS / editor
