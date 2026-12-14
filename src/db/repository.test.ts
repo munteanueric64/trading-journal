@@ -280,6 +280,12 @@ describe('account maintenance', () => {
     }
     const dropTrade = (await db.trades.where('accountId').equals(drop.id).first())!;
     await db.annotations.put({ tradeId: dropTrade.id, tags: [], updatedAt: 1 });
+    const keepTrade = (await db.trades.where('accountId').equals(keep.id).first())!;
+    const image = new Blob(['png'], { type: 'image/png' });
+    await db.screenshots.bulkAdd([
+      { id: 's1', tradeId: dropTrade.id, blob: image, createdAt: 1 },
+      { id: 's2', tradeId: keepTrade.id, blob: image, createdAt: 1 },
+    ]);
 
     await deleteAccount(db, drop.id);
     expect((await db.accounts.toArray()).map((a) => a.name)).toEqual(['Eval 25K']);
@@ -288,5 +294,6 @@ describe('account maintenance', () => {
     expect(await db.ledger.count()).toBe(1);
     expect(await db.importBatches.count()).toBe(1);
     expect(await db.annotations.count()).toBe(0);
+    expect(await db.screenshots.toCollection().primaryKeys()).toEqual(['s2']);
   });
 });
