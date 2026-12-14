@@ -3,6 +3,10 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { saveAnnotation, type AnnotationInput } from '../../db/annotations';
 import { tradeRisk } from '../../domain/risk';
 import type { TradeAnnotation } from '../../domain/types';
+import { deleteManualTrade } from '../../db/manualTrades';
+import { isJournaled } from '../../domain/journaled';
+import { manualKeyOf } from '../../domain/manualTrade';
+import { JournalFields, toDraft, toInput, type JournalDraft } from '../components/JournalFields';
 import { Screenshots } from '../components/Screenshots';
 import { db, useLiveQuery } from '../db';
 import {
@@ -11,10 +15,9 @@ import {
   formatMoney,
   formatNumber,
   formatPrice,
-  formatR,
   pnlClass,
 } from '../format';
-import { href } from '../router';
+import { href, navigate } from '../router';
 
 const AUTOSAVE_MS = 600;
 
@@ -38,6 +41,14 @@ export function TradeDetailPage({ id }: { id: string }) {
         : [],
     [trade?.accountId],
   );
+  // Next trade (after this one, else from the start) that has no journal yet.
+  const nextToJournal = useLiveQuery(async () => {
+    if (!siblings) return undefined;
+    const notes = await db.annotations.bulkGet(siblings);
+    const open = siblings.filter((t, i) => t !== id && !isJournaled(notes[i]));
+    const index = siblings.indexOf(id);
+    return open.find((t) => siblings.indexOf(t) > index) ?? open[0] ?? null;
+  }, [siblings, id]);
 
   if (trade === undefined) return null;
   if (trade === null) {
@@ -53,6 +64,7 @@ export function TradeDetailPage({ id }: { id: string }) {
   const index = siblings?.indexOf(trade.id) ?? -1;
   const prev = index > 0 ? siblings?.[index - 1] : undefined;
   const next = index >= 0 ? siblings?.[index + 1] : undefined;
+  const manualKey = manualKeyOf(trade.executions[0]?.fillId ?? '');
 
   return (
     <>
@@ -68,6 +80,11 @@ export function TradeDetailPage({ id }: { id: string }) {
           <a href={href('trade', { id: next })}>Next ›</a>
         ) : (
           <span class="muted">Next ›</span>
+        )}
+        {nextToJournal && (
+          <a href={href('trade', { id: nextToJournal })} title="Next trade without a journal">
+            Next to journal »
+          </a>
         )}
       </div>
       <h1>
@@ -100,8 +117,32 @@ export function TradeDetailPage({ id }: { id: string }) {
         <p class="muted small">
           Opened {formatDateTime(trade.openTime)}
           {trade.closeTime ? ` · closed ${formatDateTime(trade.closeTime)}` : ''}
-          {trade.brokerPnl ? ' · P&L from the broker report' : ''}
+          {trade.brokerPnl
+            ? manualKey
+              ? ' · P&L as entered from the platform'
+              : ' · P&L from the broker report'
+            : ''}
+          {manualKey ? ' · entered manually' : ''}
         </p>
+        {manualKey && (
+          <div class="row">
+            <a class="btn" href={href('add-trade', { edit: trade.id })}>
+              Edit trade
+            </a>
+            <button
+              type="button"
+              class="danger"
+              onClick={() => {
+                if (!confirm('Delete this manual trade with its journal and screenshots?')) return;
+                void deleteManualTrade(db, trade.accountId, manualKey).then(() =>
+                  navigate('trades', { account: trade.accountId }),
+                );
+              }}
+            >
+              Delete trade
+            </button>
+          </div>
+        )}
       </div>
 
       {annotation !== undefined && (
@@ -163,46 +204,6 @@ function Kpi({ label, children }: { label: string; children: ComponentChildren }
   );
 }
 
-interface Draft {
-  setup: string;
-  tags: string[];
-  notes: string;
-  rating: number | undefined;
-  rulesFollowed: boolean | undefined;
-  initialStop: string;
-  riskAmount: string;
-}
-
-function toDraft(a: TradeAnnotation | null): Draft {
-  return {
-    setup: a?.setup ?? '',
-    tags: a?.tags ?? [],
-    notes: a?.notes ?? '',
-    rating: a?.rating,
-    rulesFollowed: a?.rulesFollowed,
-    initialStop: a?.initialStop === undefined ? '' : String(a.initialStop),
-    riskAmount: a?.riskAmount === undefined ? '' : String(a.riskAmount),
-  };
-}
-
-function parseNumber(text: string): number | undefined {
-  const value = Number(text.replace(',', '.').trim());
-  return text.trim() === '' || !Number.isFinite(value) ? undefined : value;
-}
-
-function toInput(d: Draft): AnnotationInput {
-  const input: AnnotationInput = { tags: d.tags };
-  if (d.setup) input.setup = d.setup;
-  if (d.notes) input.notes = d.notes;
-  if (d.rating !== undefined) input.rating = d.rating;
-  if (d.rulesFollowed !== undefined) input.rulesFollowed = d.rulesFollowed;
-  const stop = parseNumber(d.initialStop);
-  if (stop !== undefined) input.initialStop = stop;
-  const risk = parseNumber(d.riskAmount);
-  if (risk !== undefined) input.riskAmount = risk;
-  return input;
-}
-
 function AnnotationEditor(props: {
   tradeId: string;
   initial: TradeAnnotation | null;
@@ -211,15 +212,12 @@ function AnnotationEditor(props: {
   currency: string;
 }) {
   const { tradeId, initial, riskFor, brokerPnl, currency } = props;
-  const [draft, setDraft] = useState<Draft>(() => toDraft(initial));
+  const [draft, setDraft] = useState<JournalDraft>(() => toDraft(initial));
   const [status, setStatus] = useState<'saved' | 'pending' | 'error'>('saved');
-  const [tagText, setTagText] = useState('');
   const timer = useRef<number | undefined>(undefined);
   const latest = useRef(draft);
-  const allTags = useLiveQuery(() => db.tags.orderBy('name').toArray()) ?? [];
-  const allSetups = useLiveQuery(() => db.setups.orderBy('name').toArray()) ?? [];
 
-  const save = (d: Draft) => {
+  const save = (d: JournalDraft) => {
     window.clearTimeout(timer.current);
     timer.current = undefined;
     saveAnnotation(db, tradeId, toInput(d)).then(
@@ -233,7 +231,7 @@ function AnnotationEditor(props: {
     );
   };
 
-  const update = (patch: Partial<Draft>) => {
+  const update = (patch: Partial<JournalDraft>) => {
     const next = { ...latest.current, ...patch };
     latest.current = next;
     setDraft(next);
@@ -251,18 +249,6 @@ function AnnotationEditor(props: {
     [],
   );
 
-  const addTag = (name: string) => {
-    const tag = name.trim();
-    setTagText('');
-    if (!tag || draft.tags.some((t) => t.toLowerCase() === tag.toLowerCase())) return;
-    update({ tags: [...draft.tags, tag] });
-  };
-
-  const risk = riskFor(toInput(draft));
-  const suggestions = allTags.filter(
-    (t) => !draft.tags.some((d) => d.toLowerCase() === t.name.toLowerCase()),
-  );
-
   return (
     <div class="card">
       <div class="row">
@@ -272,141 +258,13 @@ function AnnotationEditor(props: {
           {status === 'saved' ? 'Saved' : status === 'pending' ? 'Saving…' : 'Not saved'}
         </span>
       </div>
-      <div class="form">
-        <label class="field">
-          <span>Setup</span>
-          <input
-            list="setup-names"
-            value={draft.setup}
-            placeholder="e.g. Opening range breakout"
-            onInput={(e) => update({ setup: e.currentTarget.value })}
-          />
-          <datalist id="setup-names">
-            {allSetups.map((s) => (
-              <option key={s.id} value={s.name} />
-            ))}
-          </datalist>
-        </label>
-        <div class="field">
-          <span>Rating</span>
-          <div class="stars" role="radiogroup" aria-label="Rating">
-            {[1, 2, 3, 4, 5].map((n) => (
-              <button
-                key={n}
-                type="button"
-                role="radio"
-                aria-checked={draft.rating === n}
-                aria-label={`${n} star${n > 1 ? 's' : ''}`}
-                class={draft.rating !== undefined && n <= draft.rating ? 'on' : ''}
-                onClick={() => update({ rating: draft.rating === n ? undefined : n })}
-              >
-                ★
-              </button>
-            ))}
-          </div>
-        </div>
-        <label class="field">
-          <span>Rules followed</span>
-          <select
-            value={draft.rulesFollowed === undefined ? '' : draft.rulesFollowed ? 'yes' : 'no'}
-            onChange={(e) => {
-              const v = e.currentTarget.value;
-              update({ rulesFollowed: v === '' ? undefined : v === 'yes' });
-            }}
-          >
-            <option value="">—</option>
-            <option value="yes">Yes</option>
-            <option value="no">No</option>
-          </select>
-        </label>
-        {!brokerPnl && (
-          <label class="field">
-            <span>Initial stop (price)</span>
-            <input
-              inputMode="decimal"
-              value={draft.initialStop}
-              onInput={(e) => update({ initialStop: e.currentTarget.value })}
-            />
-          </label>
-        )}
-        <label class="field">
-          <span>Initial risk ({currency})</span>
-          <input
-            inputMode="decimal"
-            value={draft.riskAmount}
-            placeholder={brokerPnl ? 'needed for R' : 'overrides the stop'}
-            onInput={(e) => update({ riskAmount: e.currentTarget.value })}
-          />
-        </label>
-        <div class="field">
-          <span>R-multiple</span>
-          <strong class={pnlClass(risk.r)}>{formatR(risk.r)}</strong>
-          <span class="muted small">
-            {risk.risk === undefined
-              ? 'Enter the initial stop or risk'
-              : `Risk ${formatMoney(risk.risk, currency)}`}
-          </span>
-        </div>
-        <div class="field wide">
-          <span>Tags</span>
-          <div class="chips">
-            {draft.tags.map((t) => (
-              <span key={t} class="chip">
-                {t}
-                <button
-                  type="button"
-                  aria-label={`Remove tag ${t}`}
-                  onClick={() => update({ tags: draft.tags.filter((x) => x !== t) })}
-                >
-                  ×
-                </button>
-              </span>
-            ))}
-            <input
-              list="tag-names"
-              value={tagText}
-              placeholder="Add tag, Enter"
-              onInput={(e) => {
-                const v = e.currentTarget.value;
-                if (v.endsWith(',')) addTag(v.slice(0, -1));
-                else setTagText(v);
-              }}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') {
-                  e.preventDefault();
-                  addTag(tagText);
-                } else if (e.key === 'Backspace' && !tagText && draft.tags.length) {
-                  update({ tags: draft.tags.slice(0, -1) });
-                }
-              }}
-              onBlur={() => tagText && addTag(tagText)}
-            />
-            <datalist id="tag-names">
-              {suggestions.map((t) => (
-                <option key={t.id} value={t.name} />
-              ))}
-            </datalist>
-          </div>
-          {suggestions.length > 0 && (
-            <div class="chips">
-              {suggestions.slice(0, 20).map((t) => (
-                <button key={t.id} type="button" class="chip add" onClick={() => addTag(t.name)}>
-                  + {t.name}
-                </button>
-              ))}
-            </div>
-          )}
-        </div>
-        <label class="field wide">
-          <span>Notes</span>
-          <textarea
-            rows={5}
-            value={draft.notes}
-            placeholder="What did you see? Why did you enter and exit? What would you do differently?"
-            onInput={(e) => update({ notes: e.currentTarget.value })}
-          />
-        </label>
-      </div>
+      <JournalFields
+        draft={draft}
+        update={update}
+        risk={riskFor(toInput(draft))}
+        brokerPnl={brokerPnl}
+        currency={currency}
+      />
     </div>
   );
 }

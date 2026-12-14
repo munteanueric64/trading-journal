@@ -8,6 +8,7 @@ import { roundMoney } from '../../domain/money';
 import type { Account, JournalEntry } from '../../domain/types';
 import { Screenshots } from '../components/Screenshots';
 import { db, useLiveQuery } from '../db';
+import { JournalMarks, useScreenshotTradeIds } from '../components/JournalMarks';
 import { formatMoney, formatPercent, formatPrice, formatTime, pnlClass } from '../format';
 import { href, navigate } from '../router';
 
@@ -257,6 +258,7 @@ function DayPanel(props: {
     const ids = (trades ?? []).map((t) => t.id);
     return new Map((await db.annotations.bulkGet(ids)).flatMap((a) => (a ? [[a.tradeId, a]] : [])));
   }, [trades]);
+  const withShots = useScreenshotTradeIds();
   const accountById = new Map(accounts.map((a) => [a.id, a]));
   const summary = dailySummaries(trades ?? [])[0];
   const currency =
@@ -330,8 +332,7 @@ function DayPanel(props: {
                         )}
                       </td>
                       <td class="small">
-                        {[note?.setup, ...(note?.tags ?? [])].filter(Boolean).join(' · ')}
-                        {note?.notes ? ' ✎' : ''}
+                        <JournalMarks note={note} hasScreenshots={withShots.has(t.id)} />
                       </td>
                     </tr>
                   );
@@ -342,6 +343,14 @@ function DayPanel(props: {
         ) : (
           trades && <p class="muted">No trades on this day.</p>
         )}
+        <p>
+          <a
+            class="btn"
+            href={href('add-trade', accountId ? { date: day, account: accountId } : { date: day })}
+          >
+            + Add trade on this day
+          </a>
+        </p>
       </div>
       {entry !== undefined && <DailyJournal day={day} entry={entry ?? undefined} />}
       <Screenshots target={{ day }} title="Day screenshots" />

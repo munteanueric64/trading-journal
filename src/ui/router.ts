@@ -1,7 +1,9 @@
 import { signal } from '@preact/signals';
 
 export type Route =
-  'dashboard' | 'trades' | 'trade' | 'calendar' | 'import' | 'accounts' | 'settings';
+  'dashboard' | 'trades' | 'trade' | 'add-trade' | 'calendar' | 'import' | 'accounts' | 'settings';
+/** Routes reachable by URL but not listed in the navigation bar. */
+const HIDDEN_ROUTES: readonly Route[] = ['trade', 'add-trade'];
 /** Routes shown in the navigation bar. */
 export const ROUTES: readonly { id: Route; label: string }[] = [
   { id: 'dashboard', label: 'Dashboard' },
@@ -16,7 +18,9 @@ export const ROUTES: readonly { id: Route; label: string }[] = [
 export function parseHash(hash: string): { route: Route; params: URLSearchParams } {
   const [path = '', query = ''] = hash.replace(/^#\/?/, '').split('?');
   const route =
-    path === 'trade' || ROUTES.some((r) => r.id === path) ? (path as Route) : 'dashboard';
+    HIDDEN_ROUTES.includes(path as Route) || ROUTES.some((r) => r.id === path)
+      ? (path as Route)
+      : 'dashboard';
   return { route, params: new URLSearchParams(query) };
 }
 

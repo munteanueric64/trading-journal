@@ -12,6 +12,11 @@ describe('router', () => {
     expect(route).toBe('trade');
     expect(params.get('id')).toBe('acc|motivewave-csv|42');
   });
+  it('parses the add-trade route', () => {
+    const { route, params } = parseHash('#/add-trade?date=2026-12-14');
+    expect(route).toBe('add-trade');
+    expect(params.get('date')).toBe('2026-12-14');
+  });
   it('falls back to the dashboard', () => {
     expect(parseHash('').route).toBe('dashboard');
     expect(parseHash('#/nope').route).toBe('dashboard');
