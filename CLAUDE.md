@@ -1,0 +1,80 @@
+# CLAUDE.md — project conventions
+
+Personal trading journal: static SPA (Vite + TypeScript strict + Preact), data in IndexedDB
+(Dexie), deployed to GitHub Pages. Optional Python bridge in `/bridge`.
+
+## Commands
+
+| Task                             | Command                                                                               |
+| -------------------------------- | ------------------------------------------------------------------------------------- |
+| Dev server                       | `npm run dev`                                                                         |
+| Unit tests                       | `npm test` (watch: `npm run test:watch`)                                              |
+| Type check                       | `npm run typecheck`                                                                   |
+| Build                            | `npm run build` (output `dist/`, base `/trading-journal/`, override with `BASE_PATH`) |
+| Format                           | `npm run format` / `npm run format:check`                                             |
+| All checks (run before every PR) | `npm run check && npm run format:check`                                               |
+
+## Workflow rules
+
+- Never push to `main`. One `feat/...` (or `fix/`, `chore/`, `ci/`) branch and one PR per issue.
+- Conventional Commits (`feat(import): ...`, `fix(domain): ...`, `test: ...`, `docs: ...`).
+- PR description: what/why, linked issue (`Closes #n`), testing steps.
+- Keep this file up to date when conventions or architecture change.
+
+## Hard rules
+
+- **Clean-room:** do not copy code from other trading journals (e.g. d-rozier.github.io has
+  no license). Use them only as feature/UX reference.
+- **No real data in the repo:** no account numbers, names, credentials, real exports.
+  `/samples` holds only synthetic or anonymized files (fake account, renumbered IDs,
+  shifted prices).
+- **Secrets:** bridge credentials only via environment variables / `.env` (gitignored).
+  Never in frontend code.
+- Parsers and P&L/statistics code must have unit tests.
+
+## Architecture
+
+```
+src/
+  domain/     pure logic: types, instruments, P&L, pairing (fills → trades), stats. No DOM, no DB.
+  importers/  one module per source; each returns normalized fills (or closed positions).
+  db/         Dexie schema + repositories.
+  ui/         Preact components and pages.
+  styles/     CSS variables (light/dark tokens).
+bridge/       Python scripts run locally on Windows (MT5 export, Rithmic skeleton).
+samples/      anonymized example exports used by tests.
+```
+
+### Decisions
+
+- **UI language:** English. Docs: English.
+- **Framework:** Preact + @preact/signals (small, component model for tables/forms).
+- **Routing:** hash router (GitHub Pages has no SPA rewrites).
+- **Time:** store all timestamps as UTC epoch ms. Futures trading day starts 17:00
+  America/Chicago. Display in the user's timezone (default Europe/Bucharest).
+  MT5 reports have no timezone → server timezone configured per account.
+- **Money:** JS numbers, round to cents with `domain/money.ts` when aggregating/displaying.
+- **Trades are derived** from fills and can be rebuilt at any time. User data (notes, tags,
+  setup, rating, rules followed, initial stop, screenshots) lives in a separate
+  `TradeAnnotation` keyed by a stable trade id (hash of the first fill), so rebuilds and
+  re-imports never lose it.
+- **Pairing:** one central engine. Strategy `fifo-flat` (futures, MT5 netting: a trade
+  runs from flat to flat; reversal fills are split) and `position-id` (MT5 hedging).
+- **Dedup:** fill id = hash(account, source, external id); fallback hash of fields +
+  occurrence index when the source has no id.
+- **MT5:** use the broker's profit/commission/swap from the report (CFD contract sizes
+  are not in the report). R-multiple needs the _initial_ stop: the report's S/L is the
+  last one (may have been moved to break-even).
+- **Rithmic API:** R|Protocol requires Rithmic conformance approval before production
+  access; until then futures data comes from MotiveWave / R|Trader Pro CSV exports.
+
+### Known source formats
+
+- **MotiveWave `Executions_*.csv`:** `Account,Ticket,Order ID,Underlying,Symbol,Exchange,
+Time,Action,Quantity,Price,Commission,Fill Id`. Time like `09/15/2026 18:39:18.876+0300`
+  (has UTC offset). Action `BOT`/`SLD`. One row per order (avg price, may not be on tick,
+  rounded to 2 decimals). Commission and Fill Id empty → commissions from settings,
+  dedup on Order ID.
+- **MT5 Trade History Report (XLSX/HTML):** single sheet with sections `Positions`,
+  `Orders`, `Deals`, `Results` stacked vertically; header rows repeat column names
+  (`Time`, `Price` twice in Positions). Parse by column index, not by filtered values.
