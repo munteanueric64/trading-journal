@@ -29,6 +29,7 @@ function fill(
     price,
     time: Date.parse(time),
     commission: 0,
+    commissionReported: true,
     fees: 0,
     seq,
     ...extra,

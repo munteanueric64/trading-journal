@@ -14,16 +14,59 @@ export type PairingStrategy =
 
 export type ImportSource = 'motivewave-csv' | 'mt5-report' | 'mt5-bridge' | 'generic-csv';
 
+export type AccountKind = 'prop-evaluation' | 'prop-funded' | 'live' | 'demo' | 'personal';
+export type AccountStatus = 'active' | 'passed' | 'failed' | 'closed';
+
+/** Commission per side (per contract/lot) by instrument root, in account currency. */
+export type CommissionSchedule = Record<string, number>;
+
 export interface Account {
   id: string;
   name: string;
   platform: Platform;
-  broker?: string;
+  /** Prop firm or broker name, e.g. `Lucid Trading`. */
+  firm?: string;
+  /** Plan/program as named by the firm, e.g. `LucidFlex 25K`. */
+  plan?: string;
+  kind: AccountKind;
+  status: AccountStatus;
   currency: string;
+  startingBalance: number;
   pairing: PairingStrategy;
-  /** IANA timezone of the timestamps in this account's exports when they carry no offset (MT5 server time). */
+  /** Account id as it appears in exports (used to match imports to this account). */
+  externalIds: string[];
+  /** Applied to fills whose source reports no commission (e.g. MotiveWave CSV). */
+  commissions: CommissionSchedule;
+  /** IANA timezone of export timestamps that carry no offset (MT5 server time). */
   sourceTimezone?: string;
+  /** Trading day rule: futures use the CME 17:00 Chicago rollover, others the calendar day. */
+  tradingDay: 'cme' | 'calendar';
+  createdAt: number;
   archived?: boolean;
+}
+
+export type LedgerKind =
+  | 'deposit'
+  | 'withdrawal'
+  | 'payout'
+  | 'fee'
+  | 'adjustment'
+  /** Actual balance seen in the platform, used for reconciliation (does not change the balance). */
+  | 'balance-check';
+
+/** Money movements that are not trades: prop fees, payouts, deposits, balance checks. */
+export interface LedgerEntry {
+  id: string;
+  accountId: string;
+  /** UTC epoch ms. */
+  time: number;
+  kind: LedgerKind;
+  /** Signed effect on the account balance (fees for evaluations are usually paid outside the account: use `affectsBalance: false`). */
+  amount: number;
+  affectsBalance: boolean;
+  note?: string;
+  /** Set when the entry was created by an import (e.g. MT5 balance deals). */
+  batchId?: string;
 }
 
 /** A single execution as imported from a broker/platform export. */
@@ -46,6 +89,8 @@ export interface Fill {
   time: number;
   /** Commission in account currency, as a positive cost. */
   commission: number;
+  /** False when the source has no commission data; the account's schedule is then applied. */
+  commissionReported: boolean;
   /** Other fees (exchange, NFA...) in account currency, as a positive cost. */
   fees: number;
   /** Swap/rollover in account currency (signed: negative is a cost). */
@@ -76,4 +121,62 @@ export interface InstrumentSpec {
   currency: string;
   /** Default round-turn-half (per side) commission, positive, in `currency`. */
   commissionPerSide?: number;
+}
+
+export interface ImportBatch {
+  id: string;
+  accountId: string;
+  source: ImportSource;
+  fileName: string;
+  importedAt: number;
+  totalFills: number;
+  addedFills: number;
+  duplicateFills: number;
+}
+
+/** User data attached to a trade. Stored separately so trade rebuilds never lose it. */
+export interface TradeAnnotation {
+  tradeId: string;
+  setup?: string;
+  tags: string[];
+  notes?: string;
+  /** 1–5. */
+  rating?: number;
+  rulesFollowed?: boolean;
+  /** Initial stop price, used for the R-multiple. */
+  initialStop?: number;
+  updatedAt: number;
+}
+
+export interface Screenshot {
+  id: string;
+  tradeId?: string;
+  /** Trading day `YYYY-MM-DD` for screenshots attached to the daily journal. */
+  day?: string;
+  blob: Blob;
+  caption?: string;
+  createdAt: number;
+}
+
+export interface JournalEntry {
+  /** Trading day `YYYY-MM-DD`. */
+  day: string;
+  preSession?: string;
+  postSession?: string;
+  updatedAt: number;
+}
+
+export type TagCategory = 'orderflow' | 'mistake' | 'custom';
+
+export interface Tag {
+  id: string;
+  name: string;
+  category: TagCategory;
+  color?: string;
+}
+
+export interface Setup {
+  id: string;
+  name: string;
+  description?: string;
 }
