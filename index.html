@@ -1,0 +1,656 @@
+<!DOCTYPE html>
+<html lang="ro">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Jurnal de trading – The5ers High Stakes</title>
+<style>
+  :root {
+    --page: #f9f9f9; --surface: #ffffff; --ink: #191919; --ink2: #666666;
+    --grid: #e7e7e7; --axis: #c2c2c2; --line: #e2e2e2;
+    --series: #257de0; --good: #0aac23; --good-text: #006c10;
+    --warn: #fbb315; --serious: #f18a59; --critical: #dc3c3d;
+    --chip-good: #e6f6e8; --chip-warn: #fff4d6; --chip-bad: #fde8e8;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --page: #0b0b0b; --surface: #191919; --ink: #efefef; --ink2: #9c9c9c;
+      --grid: #303030; --axis: #474747; --line: #2c2c2c;
+      --series: #338ced; --good: #0aac23; --good-text: #53c556;
+      --chip-good: #12301a; --chip-warn: #3a2f0f; --chip-bad: #3d1616;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 14px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+         background: var(--page); color: var(--ink); }
+  header { display: flex; flex-wrap: wrap; gap: 12px; align-items: center;
+           padding: 14px 20px; background: var(--surface); border-bottom: 1px solid var(--line); }
+  header h1 { font-size: 17px; margin: 0 12px 0 0; }
+  nav { display: flex; gap: 4px; flex-wrap: wrap; }
+  nav button { background: none; border: 1px solid transparent; color: var(--ink2);
+               padding: 6px 12px; border-radius: 6px; cursor: pointer; font: inherit; }
+  nav button.active { border-color: var(--line); color: var(--ink); background: var(--page); font-weight: 600; }
+  main { max-width: 1200px; margin: 0 auto; padding: 20px; }
+  section.tab { display: none; } section.tab.active { display: block; }
+  .card { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 16px; margin-bottom: 16px; }
+  .card h2 { font-size: 15px; margin: 0 0 12px; }
+  .grid { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
+  .tile { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 14px; }
+  .tile .lbl { color: var(--ink2); font-size: 12px; }
+  .tile .val { font-size: 22px; font-weight: 600; margin: 2px 0; font-variant-numeric: tabular-nums; }
+  .tile .sub { color: var(--ink2); font-size: 12px; }
+  .bar { height: 8px; border-radius: 4px; background: var(--grid); overflow: hidden; margin-top: 8px; }
+  .bar > div { height: 100%; border-radius: 4px; background: var(--series); }
+  .chip { display: inline-flex; align-items: center; gap: 4px; padding: 1px 8px; border-radius: 999px; font-size: 12px; font-weight: 600; }
+  .chip.ok { background: var(--chip-good); color: var(--good-text); }
+  .chip.warn { background: var(--chip-warn); color: var(--ink); }
+  .chip.bad { background: var(--chip-bad); color: var(--critical); }
+  .alerts > div { padding: 10px 12px; border-radius: 8px; margin-bottom: 8px; border-left: 4px solid; }
+  .alerts .bad { background: var(--chip-bad); border-color: var(--critical); }
+  .alerts .warn { background: var(--chip-warn); border-color: var(--warn); }
+  .alerts .ok { background: var(--chip-good); border-color: var(--good); }
+  table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+  th, td { text-align: left; padding: 7px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--ink2); font-weight: 600; font-size: 12px; }
+  td.num, th.num { text-align: right; }
+  .pos { color: var(--good-text); } .neg { color: var(--critical); }
+  form.fields { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); }
+  label { display: flex; flex-direction: column; gap: 3px; font-size: 12px; color: var(--ink2); }
+  label.check { flex-direction: row; align-items: center; gap: 6px; color: var(--ink); font-size: 13px; }
+  input, select, textarea { font: inherit; color: var(--ink); background: var(--page); border: 1px solid var(--axis);
+                            border-radius: 6px; padding: 6px 8px; }
+  textarea { min-height: 38px; resize: vertical; }
+  .wide { grid-column: 1 / -1; }
+  button.btn { font: inherit; padding: 7px 14px; border-radius: 6px; border: 1px solid var(--axis);
+               background: var(--surface); color: var(--ink); cursor: pointer; }
+  button.primary { background: var(--series); border-color: var(--series); color: #fff; font-weight: 600; }
+  button.danger { color: var(--critical); }
+  button.link { background: none; border: none; color: var(--series); cursor: pointer; padding: 0 4px; font: inherit; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .muted { color: var(--ink2); font-size: 12px; }
+  .chart-wrap { position: relative; }
+  .chart-wrap svg { width: 100%; height: 300px; display: block; }
+  .tooltip { position: absolute; pointer-events: none; background: var(--surface); border: 1px solid var(--axis);
+             border-radius: 6px; padding: 6px 9px; font-size: 12px; box-shadow: 0 2px 8px rgba(0,0,0,.12);
+             display: none; white-space: nowrap; }
+  .scroll { overflow-x: auto; }
+  .src { font-size: 11px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Jurnal de trading</h1>
+  <label style="flex-direction:row;align-items:center;gap:6px">Cont
+    <select id="accountSelect"></select>
+  </label>
+  <nav id="nav">
+    <button data-tab="dashboard" class="active">Panou</button>
+    <button data-tab="trades">Trade-uri</button>
+    <button data-tab="days">Zile</button>
+    <button data-tab="calc">Calculator lot</button>
+    <button data-tab="rules">Reguli</button>
+    <button data-tab="settings">Conturi și date</button>
+  </nav>
+</header>
+
+<main>
+<!-- ======================= PANOU ======================= -->
+<section class="tab active" id="tab-dashboard">
+  <div class="alerts" id="alerts"></div>
+  <div class="grid" id="tiles"></div>
+  <div class="card" style="margin-top:16px">
+    <h2>Evoluția balanței (trade-uri închise)</h2>
+    <div class="chart-wrap" id="chartWrap">
+      <svg id="chart" role="img" aria-label="Evoluția balanței după fiecare trade închis"></svg>
+      <div class="tooltip" id="tooltip"></div>
+    </div>
+    <p class="muted">Graficul arată doar balanța realizată. Echitatea cu pozițiile deschise poate coborî mai jos în timpul zilei. Limitele The5ers se aplică pe echitate, deci verifică și panoul din contul The5ers.</p>
+  </div>
+  <div class="card">
+    <h2>Statistici</h2>
+    <div class="grid" id="stats"></div>
+  </div>
+</section>
+
+<!-- ======================= TRADE-URI ======================= -->
+<section class="tab" id="tab-trades">
+  <div class="card">
+    <h2 id="tradeFormTitle">Adaugă trade</h2>
+    <form class="fields" id="tradeForm">
+      <input type="hidden" name="id">
+      <label>Deschidere (ora serverului MT5)<input type="datetime-local" name="openTime" required></label>
+      <label>Închidere (ora serverului MT5)<input type="datetime-local" name="closeTime" required></label>
+      <label>Instrument<input name="symbol" required placeholder="EURUSD" list="symbols"></label>
+      <label>Direcție<select name="side"><option value="buy">Buy</option><option value="sell">Sell</option></select></label>
+      <label>Loturi<input type="number" step="0.01" min="0" name="lots" required></label>
+      <label>Preț intrare<input type="number" step="any" name="entry"></label>
+      <label>Preț ieșire<input type="number" step="any" name="exit"></label>
+      <label>Stop loss<input type="number" step="any" name="sl"></label>
+      <label>Take profit<input type="number" step="any" name="tp"></label>
+      <label>Profit ($, ca în MT5)<input type="number" step="0.01" name="profit" required></label>
+      <label>Comision ($, negativ)<input type="number" step="0.01" name="commission" value="0"></label>
+      <label>Swap ($)<input type="number" step="0.01" name="swap" value="0"></label>
+      <label>Risc planificat la SL ($)<input type="number" step="0.01" min="0" name="risk" placeholder="pentru calcul R"></label>
+      <label>Setup / strategie<input name="setup" list="setups"></label>
+      <label class="check wide"><input type="checkbox" name="news"> Am deschis sau închis la mai puțin de 2 minute de o știre cu impact mare</label>
+      <label class="wide">Notițe (motiv, emoții, greșeli)<textarea name="notes"></textarea></label>
+      <div class="row wide">
+        <button class="btn primary" type="submit">Salvează trade</button>
+        <button class="btn" type="button" id="tradeCancel">Golește formularul</button>
+        <span class="muted">Folosește ora din MT5, adică ora serverului. Ziua de tranzacționare se stabilește după ora de închidere.</span>
+      </div>
+    </form>
+    <datalist id="symbols"></datalist><datalist id="setups"></datalist>
+  </div>
+  <div class="card">
+    <h2>Trade-uri</h2>
+    <div class="scroll"><table id="tradesTable"></table></div>
+  </div>
+</section>
+
+<!-- ======================= ZILE ======================= -->
+<section class="tab" id="tab-days">
+  <div class="card">
+    <h2>Echitate la închiderea zilei (opțional, dar important)</h2>
+    <p class="muted">Dacă ții poziții deschise peste noapte, notează echitatea din MT5 la 23:59, ora serverului. The5ers calculează limita zilnică din valoarea mai mare dintre balanța și echitatea de la închiderea zilei precedente. Fără această valoare, jurnalul calculează doar din balanță și poate supraestima spațiul rămas.</p>
+    <form class="row" id="equityForm">
+      <label>Data (ora serverului)<input type="date" name="date" required></label>
+      <label>Echitate la 23:59 ($)<input type="number" step="0.01" name="equity" required></label>
+      <button class="btn primary" type="submit">Salvează</button>
+    </form>
+  </div>
+  <div class="card">
+    <h2>Rezumat pe zile</h2>
+    <div class="scroll"><table id="daysTable"></table></div>
+    <p class="muted">„Zi profitabilă” folosește interpretarea prudentă: (valoarea mai mică dintre balanța și echitatea de la închidere) minus balanța zilei precedente, cel puțin 0,5% din balanța inițială. Sursele dau această definiție exactă doar pentru Pro Growth, așa că pentru High Stakes verifică regula pe the5ers.com.</p>
+  </div>
+</section>
+
+<!-- ======================= CALCULATOR ======================= -->
+<section class="tab" id="tab-calc">
+  <div class="card">
+    <h2>Calculator de lot</h2>
+    <form class="fields" id="calcForm" onsubmit="return false">
+      <label>Instrument (presetare)
+        <select name="preset">
+          <option value="100000">Forex cu USD la final (EURUSD, GBPUSD…) – 100.000</option>
+          <option value="100">XAUUSD – 100 oz/lot</option>
+          <option value="custom">Altul – introduc valoarea manual</option>
+        </select>
+      </label>
+      <label>$ pentru o mișcare de 1,0 a prețului, la 1 lot<input type="number" step="any" name="valuePerUnit" value="100000"></label>
+      <label>Risc pe trade (% din balanța inițială)<input type="number" step="0.05" name="riskPct" value="0.5"></label>
+      <label>Distanța SL (în preț, de ex. 0.0020 sau 4.50)<input type="number" step="any" name="slDist" value="0.0020"></label>
+    </form>
+    <div class="grid" id="calcOut" style="margin-top:14px"></div>
+    <p class="muted">Pentru alte instrumente (JPY, indici, CFD-uri) verifică valoarea contractului în MT5: clic dreapta pe simbol → Specificație. Loturile se rotunjesc în jos la 0,01. Comisionul și spread-ul nu sunt incluse.</p>
+  </div>
+</section>
+
+<!-- ======================= REGULI ======================= -->
+<section class="tab" id="tab-rules">
+  <div class="card">
+    <h2>Regulile The5ers High Stakes, aplicate contului selectat</h2>
+    <div class="scroll"><table id="rulesTable"></table></div>
+    <p class="muted src">Surse: tradeventure.app („The5ers Rules Explained”, cu reguli verificate pe the5ers.com în septembrie 2026) și lunefi.com („The5ers complete guide”, sursă secundară). Articolul velotrade.com descrie regulile Velotrade și principii generale, nu The5ers. Regulile se schimbă des: verifică pagina oficială the5ers.com înainte să te bazezi pe ele.</p>
+  </div>
+</section>
+
+<!-- ======================= SETĂRI ======================= -->
+<section class="tab" id="tab-settings">
+  <div class="card">
+    <h2>Cont nou sau editare cont</h2>
+    <form class="fields" id="accountForm">
+      <input type="hidden" name="id">
+      <label>Nume<input name="name" required value="High Stakes 5K – Faza 1"></label>
+      <label>Versiune program
+        <select name="version">
+          <option value="new">High Stakes nou (10% / 5%)</option>
+          <option value="classic">High Stakes Classic (8% / 5%)</option>
+        </select>
+      </label>
+      <label>Etapă
+        <select name="phase">
+          <option value="1">Faza 1</option>
+          <option value="2">Faza 2</option>
+          <option value="funded">Finanțat</option>
+        </select>
+      </label>
+      <label>Balanță inițială ($)<input type="number" step="0.01" name="initial" value="5000" required></label>
+      <label>Data înregistrării / activării<input type="date" name="registeredAt" required></label>
+      <div class="row wide">
+        <button class="btn primary" type="submit">Salvează contul</button>
+        <button class="btn" type="button" id="accountNew">Formular nou</button>
+      </div>
+    </form>
+  </div>
+  <div class="card">
+    <h2>Conturi</h2>
+    <table id="accountsTable"></table>
+  </div>
+  <div class="card">
+    <h2>Backup</h2>
+    <p class="muted">Datele sunt salvate doar în acest browser. Exportă regulat un backup JSON.</p>
+    <div class="row">
+      <button class="btn" id="exportJson">Export JSON (backup)</button>
+      <button class="btn" id="exportCsv">Export CSV (trade-urile contului)</button>
+      <label class="btn" style="flex-direction:row;cursor:pointer">Import JSON<input type="file" id="importJson" accept="application/json" hidden></label>
+    </div>
+  </div>
+</section>
+</main>
+
+<script>
+/* =====================================================================
+   REGULI – The5ers High Stakes. Toate valorile sunt aici; dacă The5ers
+   le schimbă, modifică doar acest obiect.
+   status: "oficial" = declarat de The5ers, după tradeventure.app
+           "secundar" = doar din surse independente
+           "neclar" = surse contradictorii sau regulă nedeclarată
+   ===================================================================== */
+const RULES = {
+  serverUtcOffsetHours: 3,          // 00:00 ora serverului = UTC+3
+  targets: { new: { 1: 0.10, 2: 0.05 }, classic: { 1: 0.08, 2: 0.05 } },
+  dailyLossPct: 0.05,               // 5% din max(balanța, echitatea) de la închiderea zilei precedente
+  maxLossPct: 0.10,                 // 10% din balanța inițială, prag fix
+  minProfitableDays: 3,             // pe fiecare fază
+  profitableDayPct: 0.005,          // 0,5% din balanța inițială
+  inactivityDays: 30,               // zile consecutive fără activitate, numărate de la înregistrare
+  newsWindowMinutes: 2,             // fără execuții cu 2 minute înainte și după știrile cu impact mare
+  leverage: "1:100",
+  warnAtFractionUsed: 0.6           // avertizare când ai folosit 60% din limita zilnică
+};
+
+/* ======================= STOCARE ======================= */
+const KEY = "tj-the5ers-v1";
+let db = load();
+function load() {
+  try { const d = JSON.parse(localStorage.getItem(KEY)); if (d && d.accounts) return d; } catch (e) {}
+  const id = uid();
+  return { accounts: [{ id, name: "High Stakes 5K – Faza 1", version: "new", phase: "1", initial: 5000,
+           registeredAt: serverToday() }], trades: [], equity: [], currentId: id };
+}
+function save() { localStorage.setItem(KEY, JSON.stringify(db)); }
+function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
+
+/* ======================= UTILITARE ======================= */
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
+const fmt = (n, d = 2) => (n ?? 0).toLocaleString("ro-RO", { minimumFractionDigits: d, maximumFractionDigits: d });
+const money = n => (n < 0 ? "−" : "") + "$" + fmt(Math.abs(n));
+const signed = n => (n > 0 ? "+" : n < 0 ? "−" : "") + "$" + fmt(Math.abs(n));
+const pct = n => fmt(n * 100, 1) + "%";
+const num = v => (v === "" || v == null || isNaN(+v)) ? null : +v;
+function serverNow() { return new Date(Date.now() + RULES.serverUtcOffsetHours * 3600e3); }
+function serverToday() { return serverNow().toISOString().slice(0, 10); }
+function daysBetween(a, b) { return Math.floor((Date.parse(b) - Date.parse(a)) / 86400e3); }
+function net(t) { return (+t.profit || 0) + (+t.commission || 0) + (+t.swap || 0); }
+function acct() { return db.accounts.find(a => a.id === db.currentId) || db.accounts[0]; }
+function acctTrades(a) {
+  return db.trades.filter(t => t.accountId === a.id).sort((x, y) => x.closeTime.localeCompare(y.closeTime));
+}
+function phaseLabel(a) { return a.phase === "funded" ? "Finanțat" : "Faza " + a.phase; }
+
+/* ======================= MOTOR DE REGULI ======================= */
+function compute(a) {
+  const trades = acctTrades(a);
+  const initial = +a.initial;
+  const eqMap = Object.fromEntries(db.equity.filter(e => e.accountId === a.id).map(e => [e.date, +e.equity]));
+  const maxFloor = initial * (1 - RULES.maxLossPct);
+  const target = a.phase === "funded" ? null : RULES.targets[a.version][a.phase];
+
+  // Grupare pe zile, după ora de închidere (ora serverului)
+  const dayKeys = [...new Set([...trades.map(t => t.closeTime.slice(0, 10)), ...Object.keys(eqMap)])].sort();
+  const today = serverToday();
+  if (!dayKeys.includes(today)) dayKeys.push(today);
+  dayKeys.sort();
+
+  let balance = initial, minBalanceEver = initial;
+  const days = [], points = [{ x: 0, bal: initial, label: "Start", date: a.registeredAt }];
+  let lastEqDate = null, lastEqVal = null;
+  let breachDaily = null, breachMax = null;
+
+  for (const d of dayKeys) {
+    const prevBalance = balance;
+    // Echitatea de referință: ultima echitate notată înaintea zilei d, dacă după ea nu s-a mai închis niciun trade
+    const prevEq = lastEqDate !== null ? lastEqVal : null;
+    const ref = Math.max(prevBalance, prevEq ?? -Infinity);
+    const limit = ref * RULES.dailyLossPct;
+    const floor = Math.max(ref - limit, maxFloor);
+    const dayTrades = trades.filter(t => t.closeTime.slice(0, 10) === d);
+    let minIntraday = balance;
+    for (const t of dayTrades) {
+      balance += net(t);
+      minIntraday = Math.min(minIntraday, balance);
+      minBalanceEver = Math.min(minBalanceEver, balance);
+      points.push({ x: points.length, bal: balance, label: t.symbol + " " + signed(net(t)), date: t.closeTime.replace("T", " ") });
+    }
+    const pnl = balance - prevBalance;
+    const eodEq = eqMap[d] ?? null;
+    const measure = eodEq !== null ? Math.min(balance, eodEq) : balance;
+    const profitable = measure - prevBalance >= initial * RULES.profitableDayPct;
+    const dailyBreach = minIntraday < ref - limit || (eodEq !== null && eodEq < ref - limit);
+    if (dailyBreach && !breachDaily) breachDaily = d;
+    if ((minIntraday < maxFloor || (eodEq !== null && eodEq < maxFloor)) && !breachMax) breachMax = d;
+    days.push({ date: d, prevBalance, ref, limit, floor, pnl, balance, eodEq, profitable,
+                trades: dayTrades.length, dailyBreach, usedFrac: Math.max(0, ref - minIntraday) / limit, isToday: d === today });
+    // reține echitatea notată doar ca referință pentru ziua următoare
+    if (eodEq !== null) { lastEqDate = d; lastEqVal = eodEq; } else if (dayTrades.length) { lastEqDate = null; lastEqVal = null; }
+  }
+
+  const todayRow = days.find(x => x.isToday);
+  const profitableDays = days.filter(x => x.profitable && x.date <= today).length;
+  const gain = balance - initial;
+  const targetAmt = target !== null ? initial * target : null;
+
+  // Inactivitate: de la înregistrare sau de la ultimul trade deschis/închis
+  const lastActivity = trades.reduce((m, t) => {
+    const o = t.openTime.slice(0, 10), c = t.closeTime.slice(0, 10);
+    return [m, o, c].sort().pop();
+  }, a.registeredAt);
+  const inactiveDays = daysBetween(lastActivity, today);
+
+  return { a, trades, initial, balance, gain, target, targetAmt, maxFloor, minBalanceEver, days, todayRow,
+           profitableDays, breachDaily, breachMax, points, lastActivity, inactiveDays,
+           newsFlags: trades.filter(t => t.news) };
+}
+
+/* ======================= RANDARE ======================= */
+function render() {
+  const sel = $("#accountSelect");
+  sel.innerHTML = db.accounts.map(a => `<option value="${a.id}" ${a.id === db.currentId ? "selected" : ""}>${esc(a.name)}</option>`).join("");
+  const c = compute(acct());
+  renderDashboard(c); renderTrades(c); renderDays(c); renderRules(c); renderAccounts(); renderCalc(c); renderLists();
+}
+
+function renderDashboard(c) {
+  const t = c.todayRow, alerts = [];
+  if (c.breachMax) alerts.push(["bad", `Pierderea maximă de 10% a fost depășită (balanța a coborât sub ${money(c.maxFloor)}) în ${c.breachMax}. Conform regulilor, contul este închis.`]);
+  if (c.breachDaily) alerts.push(["bad", `Limita zilnică de 5% a fost depășită în ${c.breachDaily}. La High Stakes contul se închide imediat, fără recuperare.`]);
+  if (!c.breachDaily && t && t.usedFrac >= RULES.warnAtFractionUsed) alerts.push(["warn", `Azi ai folosit ${pct(t.usedFrac)} din limita zilnică. Ia în calcul să te oprești.`]);
+  const left = RULES.inactivityDays - c.inactiveDays;
+  if (left <= 7) alerts.push([left <= 0 ? "bad" : "warn", `Inactivitate: ${c.inactiveDays} zile fără niciun trade (ultima activitate: ${c.lastActivity}). Contul expiră după ${RULES.inactivityDays} de zile consecutive.`]);
+  if (c.newsFlags.length) alerts.push(["warn", `${c.newsFlags.length} trade-uri sunt marcate ca executate în fereastra de ±2 minute de o știre cu impact mare. Pe High Stakes asta nu e permis.`]);
+  const doneTarget = c.targetAmt !== null && c.gain >= c.targetAmt;
+  const doneDays = c.profitableDays >= RULES.minProfitableDays;
+  if (doneTarget && doneDays && !c.breachDaily && !c.breachMax) alerts.push(["ok", `Ținta fazei și cele ${RULES.minProfitableDays} zile profitabile par îndeplinite. Confirmă în panoul The5ers.`]);
+  $("#alerts").innerHTML = alerts.map(([k, m]) => `<div class="${k}">${esc(m)}</div>`).join("");
+
+  const tiles = [];
+  tiles.push(tile("Balanță", money(c.balance), `${signed(c.gain)} (${pct(c.gain / c.initial)}) · ${phaseLabel(c.a)}`));
+  if (c.targetAmt !== null) {
+    const p = Math.max(0, Math.min(1, c.gain / c.targetAmt));
+    tiles.push(tile(`Ținta fazei (${pct(c.target)})`, money(c.initial + c.targetAmt),
+      doneTarget ? "Atinsă" : `Mai ai ${money(c.targetAmt - c.gain)}`, p));
+  } else tiles.push(tile("Ținta fazei", "—", "Contul finanțat nu are țintă de profit"));
+  if (t) {
+    const room = c.balance - (t.ref - t.limit);
+    tiles.push(tile("Limita zilnică azi", money(t.ref - t.limit),
+      `Referință ${money(t.ref)} · spațiu rămas ${money(Math.max(0, room))}`, Math.min(1, t.usedFrac), t.usedFrac >= RULES.warnAtFractionUsed));
+  }
+  tiles.push(tile("Prag pierdere maximă (fix)", money(c.maxFloor), `Spațiu rămas ${money(Math.max(0, c.balance - c.maxFloor))}`,
+    Math.min(1, Math.max(0, (c.initial - c.balance) / (c.initial - c.maxFloor)))));
+  tiles.push(tile("Zile profitabile", `${c.profitableDays} / ${RULES.minProfitableDays}`,
+    `Fiecare cel puțin ${money(c.initial * RULES.profitableDayPct)} (0,5%)`, Math.min(1, c.profitableDays / RULES.minProfitableDays)));
+  tiles.push(tile("Inactivitate", `${c.inactiveDays} zile`, `Limită ${RULES.inactivityDays} · ultima activitate ${c.lastActivity}`,
+    Math.min(1, c.inactiveDays / RULES.inactivityDays), left <= 7));
+  $("#tiles").innerHTML = tiles.join("");
+
+  drawChart(c);
+
+  const tr = c.trades, wins = tr.filter(x => net(x) > 0), losses = tr.filter(x => net(x) < 0);
+  const gw = wins.reduce((s, x) => s + net(x), 0), gl = -losses.reduce((s, x) => s + net(x), 0);
+  const rs = tr.filter(x => +x.risk > 0).map(x => net(x) / +x.risk);
+  const pastDays = c.days.filter(d => d.trades > 0);
+  const best = pastDays.reduce((m, d) => Math.max(m, d.pnl), 0);
+  const worst = pastDays.reduce((m, d) => Math.min(m, d.pnl), 0);
+  $("#stats").innerHTML = [
+    tile("Trade-uri", tr.length, `${wins.length} câștigătoare · ${losses.length} pierzătoare`),
+    tile("Rată de câștig", tr.length ? pct(wins.length / tr.length) : "—", ""),
+    tile("Profit factor", gl > 0 ? fmt(gw / gl) : (gw > 0 ? "∞" : "—"), `Câștig mediu ${wins.length ? money(gw / wins.length) : "—"} · pierdere medie ${losses.length ? money(gl / losses.length) : "—"}`),
+    tile("Rezultat mediu pe trade", tr.length ? signed((gw - gl) / tr.length) : "—", rs.length ? `R mediu ${fmt(rs.reduce((s, x) => s + x, 0) / rs.length)} (${rs.length} trade-uri cu risc notat)` : "Notează riscul la SL ca să vezi R"),
+    tile("Cea mai bună / cea mai slabă zi", `${signed(best)} / ${signed(worst)}`, worst < 0 ? `Cea mai slabă zi = ${pct(-worst / (c.initial * RULES.dailyLossPct))} din limita zilnică` : ""),
+  ].join("");
+}
+function tile(lbl, val, sub, frac, warn) {
+  const bar = frac == null ? "" : `<div class="bar" role="progressbar" aria-valuenow="${Math.round(frac * 100)}" aria-valuemin="0" aria-valuemax="100"><div style="width:${Math.round(frac * 100)}%;${warn ? "background:var(--serious)" : ""}"></div></div>`;
+  return `<div class="tile"><div class="lbl">${esc(lbl)}</div><div class="val">${esc(val)}</div><div class="sub">${esc(sub)}</div>${bar}</div>`;
+}
+
+/* ---------- Grafic balanță (SVG, cu tooltip) ---------- */
+function drawChart(c) {
+  const svg = $("#chart"), wrap = $("#chartWrap"), tip = $("#tooltip");
+  const W = wrap.clientWidth || 800, H = 300, m = { l: 64, r: 120, t: 14, b: 28 };
+  svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+  const pts = c.points;
+  const refs = [{ v: c.maxFloor, name: "Prag max. −10%", col: "var(--critical)" },
+                { v: c.initial, name: "Balanță inițială", col: "var(--axis)" }];
+  if (c.targetAmt !== null) refs.push({ v: c.initial + c.targetAmt, name: "Țintă " + pct(c.target), col: "var(--good)" });
+  const vals = pts.map(p => p.bal).concat(refs.map(r => r.v));
+  let lo = Math.min(...vals), hi = Math.max(...vals); const pad = (hi - lo) * 0.08 || 50; lo -= pad; hi += pad;
+  const X = i => m.l + (pts.length > 1 ? i / (pts.length - 1) : 0.5) * (W - m.l - m.r);
+  const Y = v => m.t + (1 - (v - lo) / (hi - lo)) * (H - m.t - m.b);
+  const ticks = niceTicks(lo, hi, 5);
+  let s = ticks.map(v => `<line x1="${m.l}" x2="${W - m.r}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--grid)"/>
+    <text x="${m.l - 8}" y="${Y(v) + 4}" text-anchor="end" font-size="11" fill="var(--ink2)">${"$" + fmt(v, 0)}</text>`).join("");
+  s += refs.map(r => `<line x1="${m.l}" x2="${W - m.r}" y1="${Y(r.v)}" y2="${Y(r.v)}" stroke="${r.col}" stroke-width="1.5" stroke-dasharray="5 4"/>
+    <text x="${W - m.r + 6}" y="${Y(r.v) + 4}" font-size="11" fill="var(--ink2)">${esc(r.name)}</text>`).join("");
+  const path = pts.map((p, i) => (i ? "L" : "M") + X(i).toFixed(1) + " " + Y(p.bal).toFixed(1)).join(" ");
+  s += `<path d="${path}" fill="none" stroke="var(--series)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>`;
+  const last = pts[pts.length - 1];
+  s += `<circle cx="${X(pts.length - 1)}" cy="${Y(last.bal)}" r="4" fill="var(--series)" stroke="var(--surface)" stroke-width="2"/>`;
+  s += `<line id="xh" y1="${m.t}" y2="${H - m.b}" stroke="var(--axis)" visibility="hidden"/>
+        <circle id="xd" r="5" fill="var(--series)" stroke="var(--surface)" stroke-width="2" visibility="hidden"/>
+        <rect x="${m.l}" y="${m.t}" width="${W - m.l - m.r}" height="${H - m.t - m.b}" fill="transparent" id="hit"/>`;
+  s += `<text x="${m.l}" y="${H - 8}" font-size="11" fill="var(--ink2)">Start</text>
+        <text x="${W - m.r}" y="${H - 8}" font-size="11" fill="var(--ink2)" text-anchor="end">Trade-ul ${pts.length - 1}</text>`;
+  svg.innerHTML = s;
+  const hit = svg.querySelector("#hit"), xh = svg.querySelector("#xh"), xd = svg.querySelector("#xd");
+  hit.onmousemove = e => {
+    const r = svg.getBoundingClientRect(), sx = (e.clientX - r.left) * (W / r.width);
+    const i = Math.max(0, Math.min(pts.length - 1, Math.round((sx - m.l) / ((W - m.l - m.r) / Math.max(1, pts.length - 1)))));
+    const p = pts[i];
+    xh.setAttribute("x1", X(i)); xh.setAttribute("x2", X(i)); xh.setAttribute("visibility", "visible");
+    xd.setAttribute("cx", X(i)); xd.setAttribute("cy", Y(p.bal)); xd.setAttribute("visibility", "visible");
+    tip.style.display = "block";
+    tip.innerHTML = `<b>${money(p.bal)}</b><br>${esc(p.label)}<br><span class="muted">${esc(p.date)}</span>`;
+    const px = X(i) * r.width / W, left = px + 12 + tip.offsetWidth > r.width ? px - tip.offsetWidth - 12 : px + 12;
+    tip.style.left = left + "px"; tip.style.top = (Y(p.bal) * r.height / H - 10) + "px";
+  };
+  hit.onmouseleave = () => { tip.style.display = "none"; xh.setAttribute("visibility", "hidden"); xd.setAttribute("visibility", "hidden"); };
+}
+function niceTicks(lo, hi, n) {
+  const step0 = (hi - lo) / n, mag = Math.pow(10, Math.floor(Math.log10(step0)));
+  const step = [1, 2, 2.5, 5, 10].map(k => k * mag).find(k => k >= step0);
+  const out = []; for (let v = Math.ceil(lo / step) * step; v <= hi; v += step) out.push(v); return out;
+}
+
+/* ---------- Trade-uri ---------- */
+function renderTrades(c) {
+  const rows = [...c.trades].reverse().map(t => {
+    const n = net(t), r = +t.risk > 0 ? fmt(n / +t.risk) + "R" : "";
+    return `<tr><td>${esc(t.closeTime.replace("T", " "))}</td><td>${esc(t.symbol)}</td><td>${t.side === "buy" ? "Buy" : "Sell"}</td>
+      <td class="num">${fmt(+t.lots)}</td><td class="num">${esc(t.entry ?? "")} → ${esc(t.exit ?? "")}</td>
+      <td class="num ${n >= 0 ? "pos" : "neg"}">${signed(n)}</td><td class="num">${r}</td>
+      <td>${esc(t.setup || "")}${t.news ? ' <span class="chip bad">știre ±2 min</span>' : ""}</td>
+      <td>${esc(t.notes || "")}</td>
+      <td><button class="link" data-edit="${t.id}">Editează</button><button class="link danger" data-del="${t.id}">Șterge</button></td></tr>`;
+  }).join("");
+  $("#tradesTable").innerHTML = `<tr><th>Închidere</th><th>Instrument</th><th>Direcție</th><th class="num">Loturi</th><th class="num">Intrare → ieșire</th>
+    <th class="num">Rezultat net</th><th class="num">R</th><th>Setup</th><th>Notițe</th><th></th></tr>` +
+    (rows || `<tr><td colspan="10" class="muted">Nu există încă trade-uri în acest cont.</td></tr>`);
+}
+
+/* ---------- Zile ---------- */
+function renderDays(c) {
+  const rows = [...c.days].reverse().filter(d => d.trades || d.eodEq !== null || d.isToday).map(d => `<tr>
+    <td>${d.date}${d.isToday ? ' <span class="chip warn">azi</span>' : ""}</td><td class="num">${d.trades}</td>
+    <td class="num ${d.pnl >= 0 ? "pos" : "neg"}">${signed(d.pnl)}</td><td class="num">${money(d.balance)}</td>
+    <td class="num">${d.eodEq !== null ? money(d.eodEq) + ` <button class="link danger" data-deleq="${d.date}">×</button>` : "—"}</td>
+    <td class="num">${money(d.ref)}</td><td class="num">${money(d.ref - d.limit)}</td>
+    <td>${d.dailyBreach ? '<span class="chip bad">✕ depășită</span>' : '<span class="chip ok">✓ în limită</span>'}</td>
+    <td>${d.profitable ? '<span class="chip ok">✓ da</span>' : '<span class="muted">nu</span>'}</td></tr>`).join("");
+  $("#daysTable").innerHTML = `<tr><th>Zi (ora serverului)</th><th class="num">Trade-uri</th><th class="num">P&amp;L zi</th><th class="num">Balanță la închidere</th>
+    <th class="num">Echitate 23:59</th><th class="num">Referință zi</th><th class="num">Prag zilnic (echitate)</th><th>Limita zilnică</th><th>Zi profitabilă</th></tr>` + rows;
+}
+
+/* ---------- Reguli ---------- */
+function renderRules(c) {
+  const a = c.a, i = c.initial;
+  const tgt = a.phase === "funded" ? "—" : `${pct(c.target)} = ${money(i * c.target)}`;
+  const st = s => ({ oficial: '<span class="chip ok">oficial</span>', secundar: '<span class="chip warn">sursă secundară</span>', neclar: '<span class="chip bad">neclar</span>' }[s]);
+  const rules = [
+    ["Faze", "2 faze de evaluare, apoi cont finanțat. Fără limită de timp pentru finalizare.", "oficial"],
+    ["Țintă profit", `Nou: 10% (Faza 1), 5% (Faza 2). Classic: 8% / 5%. Contul tău (${phaseLabel(a)}): ${tgt}`, "oficial"],
+    ["Pierdere zilnică maximă", `5% din valoarea mai mare dintre balanța și echitatea de la închiderea zilei precedente (00:00 ora serverului, UTC+3). Pe contul de 5k, pornind de la 5.000 $: maxim 250 $, prag la 4.750 $. Depășirea închide contul imediat.`, "oficial"],
+    ["Pierdere maximă", `10% din balanța inițială, prag fix: ${money(c.maxFloor)}. Pragul nu urcă odată cu profitul.`, "oficial"],
+    ["Zile profitabile", `Minim 3 pe fază, fiecare cu cel puțin 0,5% din balanța inițială (${money(i * 0.005)}). Definiția exactă (minimul dintre balanța și echitatea de la miezul nopții) e dată explicit doar pentru Pro Growth.`, "oficial"],
+    ["Inactivitate", "Contul expiră după 30 de zile consecutive fără tranzacționare. Numărătoarea începe de la înregistrare, nu de la primul trade.", "oficial"],
+    ["Știri", "Fără execuții de ordine cu 2 minute înainte și după știrile cu impact mare. Lunefi afirmă că nu există restricții, dar Tradeventure citează direct The5ers.", "neclar"],
+    ["Strategii interzise", "Tranzacționare de înaltă frecvență (HFT), pariuri unilaterale (one-sided bets), arbitraj. Copy trading: neclar, întreabă suportul.", "oficial"],
+    ["Levier", "1:100", "oficial"],
+    ["Poziții peste noapte / weekend", "Permise. Atenție: profitul nerealizat de la 00:00 ridică referința pentru limita zilnică a zilei următoare.", "secundar"],
+    ["Cont finanțat: împărțirea profitului", "Începe de la 80%.", "oficial"],
+    ["Cont finanțat: frecvența plăților", "Tradeventure: la 2 săptămâni. Lunefi: lunar, cu prima cerere după 14 zile și minimum 150 $.", "neclar"],
+    ["Cont finanțat: limite de pierdere", "Sursele nu precizează dacă rămân 5% / 10%. Jurnalul presupune aceleași valori.", "neclar"],
+    ["Eligibilitate", "Rezidenții SUA nu sunt acceptați.", "oficial"],
+  ];
+  $("#rulesTable").innerHTML = `<tr><th>Regulă</th><th>Valoare</th><th>Status</th></tr>` +
+    rules.map(r => `<tr><td><b>${esc(r[0])}</b></td><td>${esc(r[1])}</td><td>${st(r[2])}</td></tr>`).join("");
+}
+
+/* ---------- Conturi ---------- */
+function renderAccounts() {
+  $("#accountsTable").innerHTML = `<tr><th>Nume</th><th>Program</th><th>Etapă</th><th class="num">Inițial</th><th>Înregistrat</th><th class="num">Trade-uri</th><th></th></tr>` +
+    db.accounts.map(a => `<tr><td>${esc(a.name)}${a.id === db.currentId ? ' <span class="chip ok">activ</span>' : ""}</td>
+      <td>${a.version === "new" ? "High Stakes nou" : "Classic"}</td><td>${phaseLabel(a)}</td><td class="num">${money(+a.initial)}</td>
+      <td>${esc(a.registeredAt)}</td><td class="num">${db.trades.filter(t => t.accountId === a.id).length}</td>
+      <td><button class="link" data-use="${a.id}">Folosește</button><button class="link" data-aedit="${a.id}">Editează</button>
+      <button class="link danger" data-adel="${a.id}">Șterge</button></td></tr>`).join("");
+}
+
+/* ---------- Calculator ---------- */
+function renderCalc(c) {
+  const f = $("#calcForm"), v = num(f.valuePerUnit.value), rp = num(f.riskPct.value), sl = num(f.slDist.value);
+  if (!v || !rp || !sl) { $("#calcOut").innerHTML = tile("Rezultat", "—", "Completează toate câmpurile"); return; }
+  const riskUsd = c.initial * rp / 100, lossPerLot = sl * v;
+  const lots = Math.floor(riskUsd / lossPerLot * 100) / 100, actual = lots * lossPerLot;
+  const t = c.todayRow, dailyRoom = t ? Math.max(0, c.balance - (t.ref - t.limit)) : 0;
+  const maxRoom = Math.max(0, c.balance - c.maxFloor);
+  $("#calcOut").innerHTML = [
+    tile("Lot recomandat", lots > 0 ? fmt(lots) : "sub 0,01", `Risc țintă ${money(riskUsd)} · risc real ${money(actual)}`),
+    tile("Pierderi la SL până la limita zilnică", actual > 0 ? Math.floor(dailyRoom / actual) : "—", `Spațiu rămas azi ${money(dailyRoom)}`),
+    tile("Pierderi la SL până la pragul maxim", actual > 0 ? Math.floor(maxRoom / actual) : "—", `Spațiu rămas total ${money(maxRoom)}`),
+  ].join("");
+}
+
+function renderLists() {
+  const syms = [...new Set(db.trades.map(t => t.symbol).filter(Boolean))];
+  const sets = [...new Set(db.trades.map(t => t.setup).filter(Boolean))];
+  $("#symbols").innerHTML = syms.map(s => `<option value="${esc(s)}">`).join("");
+  $("#setups").innerHTML = sets.map(s => `<option value="${esc(s)}">`).join("");
+}
+
+/* ======================= EVENIMENTE ======================= */
+$("#nav").onclick = e => {
+  const b = e.target.closest("button[data-tab]"); if (!b) return;
+  document.querySelectorAll("#nav button").forEach(x => x.classList.toggle("active", x === b));
+  document.querySelectorAll("section.tab").forEach(s => s.classList.toggle("active", s.id === "tab-" + b.dataset.tab));
+  if (b.dataset.tab === "dashboard") drawChart(compute(acct()));
+};
+$("#accountSelect").onchange = e => { db.currentId = e.target.value; save(); render(); };
+
+const tf = $("#tradeForm");
+function resetTradeForm() {
+  tf.reset(); tf.id.value = ""; $("#tradeFormTitle").textContent = "Adaugă trade";
+  const now = serverNow().toISOString().slice(0, 16); tf.openTime.value = now; tf.closeTime.value = now;
+}
+tf.onsubmit = e => {
+  e.preventDefault();
+  const d = Object.fromEntries(new FormData(tf)); d.news = tf.news.checked;
+  if (d.closeTime < d.openTime) { alert("Ora de închidere este înaintea orei de deschidere."); return; }
+  d.symbol = d.symbol.trim().toUpperCase();
+  for (const k of ["lots", "entry", "exit", "sl", "tp", "profit", "commission", "swap", "risk"]) d[k] = num(d[k]);
+  if (d.id) { const i = db.trades.findIndex(t => t.id === d.id); db.trades[i] = { ...db.trades[i], ...d }; }
+  else db.trades.push({ ...d, id: uid(), accountId: acct().id });
+  save(); resetTradeForm(); render();
+};
+$("#tradeCancel").onclick = resetTradeForm;
+$("#tradesTable").onclick = e => {
+  const ed = e.target.dataset.edit, del = e.target.dataset.del;
+  if (del && confirm("Ștergi acest trade?")) { db.trades = db.trades.filter(t => t.id !== del); save(); render(); }
+  if (ed) {
+    const t = db.trades.find(x => x.id === ed);
+    for (const [k, v] of Object.entries(t)) if (tf[k] && k !== "news") tf[k].value = v ?? "";
+    tf.news.checked = !!t.news; $("#tradeFormTitle").textContent = "Editează trade"; tf.scrollIntoView({ behavior: "smooth" });
+  }
+};
+
+$("#equityForm").onsubmit = e => {
+  e.preventDefault(); const f = e.target, a = acct();
+  db.equity = db.equity.filter(x => !(x.accountId === a.id && x.date === f.date.value));
+  db.equity.push({ accountId: a.id, date: f.date.value, equity: +f.equity.value }); save(); f.reset(); render();
+};
+$("#daysTable").onclick = e => {
+  const d = e.target.dataset.deleq; if (!d) return;
+  db.equity = db.equity.filter(x => !(x.accountId === acct().id && x.date === d)); save(); render();
+};
+
+const af = $("#accountForm");
+af.onsubmit = e => {
+  e.preventDefault(); const d = Object.fromEntries(new FormData(af)); d.initial = +d.initial;
+  if (d.id) Object.assign(db.accounts.find(a => a.id === d.id), d);
+  else { d.id = uid(); db.accounts.push(d); db.currentId = d.id; }
+  save(); af.reset(); af.id.value = ""; af.registeredAt.value = serverToday(); render();
+};
+$("#accountNew").onclick = () => { af.reset(); af.id.value = ""; af.registeredAt.value = serverToday(); };
+$("#accountsTable").onclick = e => {
+  const { use, aedit, adel } = e.target.dataset;
+  if (use) { db.currentId = use; save(); render(); }
+  if (aedit) { const a = db.accounts.find(x => x.id === aedit); for (const k of ["id", "name", "version", "phase", "initial", "registeredAt"]) af[k].value = a[k]; }
+  if (adel) {
+    if (db.accounts.length === 1) { alert("Trebuie să existe cel puțin un cont."); return; }
+    if (!confirm("Ștergi contul și toate trade-urile lui? Operațiunea nu poate fi anulată. Fă întâi un export JSON.")) return;
+    db.accounts = db.accounts.filter(a => a.id !== adel); db.trades = db.trades.filter(t => t.accountId !== adel);
+    db.equity = db.equity.filter(x => x.accountId !== adel);
+    if (db.currentId === adel) db.currentId = db.accounts[0].id; save(); render();
+  }
+};
+
+const cf = $("#calcForm");
+cf.oninput = e => {
+  if (e.target.name === "preset" && cf.preset.value !== "custom") cf.valuePerUnit.value = cf.preset.value;
+  if (e.target.name === "valuePerUnit") cf.preset.value = "custom";
+  renderCalc(compute(acct()));
+};
+
+function download(name, text, type) {
+  const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([text], { type })); a.download = name; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+$("#exportJson").onclick = () => download(`jurnal-backup-${serverToday()}.json`, JSON.stringify(db, null, 2), "application/json");
+$("#exportCsv").onclick = () => {
+  const cols = ["openTime", "closeTime", "symbol", "side", "lots", "entry", "exit", "sl", "tp", "profit", "commission", "swap", "risk", "setup", "news", "notes"];
+  const q = v => `"${String(v ?? "").replace(/"/g, '""')}"`;
+  const csv = [cols.join(",") + ",net", ...acctTrades(acct()).map(t => cols.map(k => q(t[k])).join(",") + "," + net(t).toFixed(2))].join("\n");
+  download(`trades-${acct().name.replace(/\W+/g, "_")}.csv`, "﻿" + csv, "text/csv");
+};
+$("#importJson").onchange = async e => {
+  const f = e.target.files[0]; if (!f) return;
+  try {
+    const d = JSON.parse(await f.text());
+    if (!Array.isArray(d.accounts) || !Array.isArray(d.trades)) throw new Error("format");
+    if (!confirm("Importul înlocuiește toate datele curente. Continui?")) return;
+    db = { equity: [], ...d }; if (!db.accounts.find(a => a.id === db.currentId)) db.currentId = db.accounts[0].id;
+    save(); render();
+  } catch (err) { alert("Fișierul nu este un backup valid al jurnalului."); }
+  e.target.value = "";
+};
+window.addEventListener("resize", () => drawChart(compute(acct())));
+
+af.registeredAt.value = serverToday();
+resetTradeForm();
+render();
+</script>
+</body>
+</html>
