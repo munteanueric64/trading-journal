@@ -43,7 +43,9 @@ src/
   ui/         Preact UI: db.ts (single Dexie instance + useLiveQuery hook), router.ts (hash
               routes), theme.ts, format.ts, components/, pages/ (Dashboard, Trades, TradeDetail, Calendar, Import,
               Accounts, Settings).
+  pwa/        service worker generator (used by vite.config.ts at build) + registration/update.
   styles/     CSS variables (light/dark tokens).
+public/       manifest.webmanifest, icons (drawn by scripts/make_icons.py).
 bridge/       Python scripts run locally on Windows (MT5 export, Rithmic skeleton).
 samples/      anonymized example exports used by tests.
 ```
@@ -79,6 +81,11 @@ samples/      anonymized example exports used by tests.
   account, and is removed when emptied; day screenshots use `Screenshot.day`.
 - **Live queries:** `useLiveQuery` returns `undefined` until the result for the _current_ deps
   arrives. Forms that initialise from a query must wait for it (and be keyed by the record id).
+- **PWA / offline:** no Workbox. At build, a small plugin in `vite.config.ts` writes
+  `dist/sw.js` with every built file (maps excluded) and a content hash as cache version.
+  The worker precaches everything, answers navigations with the cached `index.html` and
+  assets from cache (`ignoreVary`: module scripts carry an Origin header). A new build waits
+  until the user clicks "Reload" in the update bar. Only active in production builds.
 - **Pairing:** one central engine. Strategy `fifo-flat` (futures, MT5 netting: a trade
   runs from flat to flat; reversal fills are split) and `position-id` (MT5 hedging).
 - **Dedup:** fill id = hash(account, source, external id); fallback hash of fields +
