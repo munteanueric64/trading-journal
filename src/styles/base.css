@@ -311,6 +311,129 @@ button:disabled {
   border-color: var(--accent);
 }
 
+.dropzone {
+  display: block;
+  cursor: pointer;
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  align-items: center;
+}
+
+.chips + .chips {
+  margin-top: 0.4rem;
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.15rem 0.55rem;
+  border-radius: 999px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  font-size: 0.85rem;
+}
+
+.chip button {
+  border: 0;
+  background: none;
+  padding: 0 0.1rem;
+  color: var(--muted);
+}
+
+button.chip.add {
+  color: var(--muted);
+}
+
+.chips input {
+  flex: 1;
+  min-width: 10rem;
+}
+
+.stars {
+  display: flex;
+  gap: 0.15rem;
+}
+
+.stars button {
+  border: 0;
+  background: none;
+  padding: 0.1rem 0.2rem;
+  font-size: 1.4rem;
+  line-height: 1;
+  color: var(--border);
+}
+
+.stars button.on {
+  color: #f5b301;
+}
+
+.shots {
+  display: grid;
+  gap: 0.75rem;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  margin-top: 0.75rem;
+}
+
+.shots figure {
+  margin: 0;
+}
+
+.shots .thumb {
+  padding: 0;
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  overflow: hidden;
+  background: var(--surface-2);
+}
+
+.shots img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.shots figcaption {
+  margin-top: 0.35rem;
+}
+
+.shots figcaption input {
+  flex: 1;
+}
+
+.lightbox {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  background: rgb(0 0 0 / 85%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+  cursor: zoom-out;
+  color: #fff;
+}
+
+.lightbox img {
+  max-width: 100%;
+  max-height: 90vh;
+  object-fit: contain;
+}
+
+tr.link {
+  cursor: pointer;
+}
+
+tr.link:hover td {
+  background: var(--surface-2);
+}
+
 @media (max-width: 600px) {
   .container {
     padding: 0.75rem;

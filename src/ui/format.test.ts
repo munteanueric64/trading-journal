@@ -6,6 +6,7 @@ import {
   formatNumber,
   formatPercent,
   formatPrice,
+  formatR,
   pnlClass,
 } from './format';
 
@@ -48,5 +49,11 @@ describe('format', () => {
     expect(pnlClass(1)).toBe('profit');
     expect(pnlClass(-1)).toBe('loss');
     expect(pnlClass(0)).toBe('');
+  });
+  it('formats R-multiples', () => {
+    expect(formatR(1.486)).toBe('+1.49R');
+    expect(formatR(-0.5)).toBe('−0.5R');
+    expect(formatR(0)).toBe('0R');
+    expect(formatR(undefined)).toBe('—');
   });
 });

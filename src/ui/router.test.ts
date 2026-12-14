@@ -7,6 +7,11 @@ describe('router', () => {
     expect(route).toBe('trades');
     expect(params.get('account')).toBe('abc');
   });
+  it('parses the trade detail route, which is not in the navigation', () => {
+    const { route, params } = parseHash('#/trade?id=acc%7Cmotivewave-csv%7C42');
+    expect(route).toBe('trade');
+    expect(params.get('id')).toBe('acc|motivewave-csv|42');
+  });
   it('falls back to the dashboard', () => {
     expect(parseHash('').route).toBe('dashboard');
     expect(parseHash('#/nope').route).toBe('dashboard');
