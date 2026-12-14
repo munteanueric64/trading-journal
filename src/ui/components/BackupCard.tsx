@@ -38,7 +38,7 @@ export function BackupCard() {
     try {
       await action();
     } catch (e) {
-      console.error(e);
+      if (!(e instanceof BackupError)) console.error(e);
       setError(e instanceof Error ? e.message : String(e));
     } finally {
       setBusy(false);

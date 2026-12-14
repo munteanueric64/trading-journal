@@ -1,9 +1,16 @@
 import { useState } from 'preact/hooks';
+import {
+  DEFAULT_REMINDER_DAYS,
+  isBackupDue,
+  LAST_BACKUP_KEY,
+  REMINDER_DAYS_KEY,
+} from '../../db/backup';
 import { computeBalance } from '../../domain/balance';
 import { propBusinessSummary } from '../../domain/business';
 import { tradeStats } from '../../domain/stats';
 import type { Account, LedgerEntry } from '../../domain/types';
 import type { StoredTrade } from '../../db/schema';
+import { downloadBackup } from '../backup';
 import { LedgerForm } from '../components/LedgerForm';
 import { Sparkline } from '../components/Sparkline';
 import { db, useLiveQuery } from '../db';
@@ -12,15 +19,29 @@ import { href } from '../router';
 
 export function DashboardPage() {
   const data = useLiveQuery(async () => {
-    const [accounts, trades, ledger] = await Promise.all([
+    const [accounts, trades, ledger, lastBackup, reminder] = await Promise.all([
       db.accounts.toArray(),
       db.trades.toArray(),
       db.ledger.toArray(),
+      db.settings.get(LAST_BACKUP_KEY),
+      db.settings.get(REMINDER_DAYS_KEY),
     ]);
-    return { accounts, trades, ledger };
+    const backupDue = isBackupDue(
+      lastBackup?.value as number | undefined,
+      (reminder?.value as number | undefined) ?? DEFAULT_REMINDER_DAYS,
+      Date.now(),
+      accounts.length > 0,
+    );
+    return {
+      accounts,
+      trades,
+      ledger,
+      backupDue,
+      lastBackupAt: lastBackup?.value as number | undefined,
+    };
   });
   if (!data) return null;
-  const { accounts, trades, ledger } = data;
+  const { accounts, trades, ledger, backupDue, lastBackupAt } = data;
   const active = accounts.filter((a) => !a.archived).sort((a, b) => a.name.localeCompare(b.name));
 
   if (active.length === 0) {
@@ -40,6 +61,7 @@ export function DashboardPage() {
   return (
     <>
       <h1>Dashboard</h1>
+      {backupDue && <BackupReminder lastBackupAt={lastBackupAt} />}
       {(business.fees > 0 || business.payouts > 0) && (
         <div class="card">
           <h2>Prop firms overall</h2>
@@ -215,6 +237,34 @@ function LedgerTable({ account, ledger }: { account: Account; ledger: LedgerEntr
           ))}
         </tbody>
       </table>
+    </div>
+  );
+}
+
+function BackupReminder({ lastBackupAt }: { lastBackupAt: number | undefined }) {
+  const [busy, setBusy] = useState(false);
+  return (
+    <div class="notice row">
+      <span>
+        {lastBackupAt ? `Last backup ${formatDateTime(lastBackupAt)}.` : 'You have no backup yet.'}{' '}
+        Your journal exists only in this browser.
+      </span>
+      <span class="spacer" />
+      <button
+        class="primary"
+        disabled={busy}
+        onClick={async () => {
+          setBusy(true);
+          try {
+            await downloadBackup();
+          } finally {
+            setBusy(false);
+          }
+        }}
+      >
+        Download backup
+      </button>
+      <a href={href('settings')}>Settings</a>
     </div>
   );
 }
