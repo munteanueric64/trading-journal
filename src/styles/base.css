@@ -579,10 +579,14 @@ details summary {
   }
   .nav {
     gap: 0;
+    overflow-x: auto;
+    scrollbar-width: none;
+    min-width: 0;
   }
   .nav a {
-    padding: 0.8rem 0.5rem;
+    padding: 0.8rem 0.45rem;
     font-size: 0.85rem;
+    white-space: nowrap;
   }
   .cal-head,
   .cal-week,
