@@ -1,6 +1,3 @@
-import { rebuildAllTrades } from './repository';
-import type { JournalDB } from './schema';
-
 export const BACKUP_FORMAT = 'trading-journal-backup';
 export const BACKUP_VERSION = 1;
 export const LAST_BACKUP_KEY = 'lastBackupAt';
@@ -82,38 +79,6 @@ export function base64ToBytes(base64: string): Uint8Array<ArrayBuffer> {
   const bytes = new Uint8Array(binary.length);
   for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
   return bytes;
-}
-
-/** Reads every backed-up table; screenshot Blobs are base64-encoded. */
-export async function createBackup(db: JournalDB, now = Date.now()): Promise<BackupFile> {
-  const tables = {} as BackupFile['tables'];
-  await db.transaction(
-    'r',
-    BACKUP_TABLES.map((t) => db.table(t)),
-    async () => {
-      for (const name of BACKUP_TABLES) {
-        tables[name] = (await db.table(name).toArray()) as Record<string, unknown>[];
-      }
-    },
-  );
-  tables.settings = tables.settings.filter((s) => s.key !== LAST_BACKUP_KEY);
-  tables.screenshots = await Promise.all(
-    tables.screenshots.map(async (s) => {
-      const blob = s.blob as Blob;
-      const encoded: EncodedBlob = {
-        type: blob.type,
-        base64: bytesToBase64(new Uint8Array(await blob.arrayBuffer())),
-      };
-      return { ...s, blob: encoded };
-    }),
-  );
-  return {
-    format: BACKUP_FORMAT,
-    version: BACKUP_VERSION,
-    exportedAt: now,
-    app: 'trading-journal',
-    tables,
-  };
 }
 
 export function backupFileName(exportedAt: number): string {
@@ -221,33 +186,6 @@ export function summarizeBackup(backup: BackupFile): BackupSummary {
     accounts: backup.tables.accounts.map((a) => String(a.name)),
     counts,
   };
-}
-
-/**
- * Replaces all data in the database with the backup's content, then rebuilds every account's
- * trades. Runs in one transaction: on failure nothing is changed.
- */
-export async function restoreBackup(db: JournalDB, backup: BackupFile): Promise<void> {
-  const screenshots = backup.tables.screenshots.map((s) => {
-    const { type, base64 } = s.blob as EncodedBlob;
-    return { ...s, blob: new Blob([base64ToBytes(base64)], { type }) };
-  });
-  const all = [...BACKUP_TABLES.map((t) => db.table(t)), db.trades];
-  await db.transaction('rw', all, async () => {
-    for (const table of all) await table.clear();
-    for (const name of BACKUP_TABLES) {
-      const rows = name === 'screenshots' ? screenshots : backup.tables[name];
-      if (rows.length) await db.table(name).bulkAdd(rows);
-    }
-    // The restored data is exactly what the backup holds.
-    await db.settings.put({ key: LAST_BACKUP_KEY, value: backup.exportedAt });
-  });
-  await rebuildAllTrades(db);
-}
-
-/** Records the time of a successful backup download. */
-export async function markBackupDone(db: JournalDB, now = Date.now()): Promise<void> {
-  await db.settings.put({ key: LAST_BACKUP_KEY, value: now });
 }
 
 /** True when there is data and no backup was made within `days` days (0 turns the reminder off). */

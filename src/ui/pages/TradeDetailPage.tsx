@@ -1,14 +1,14 @@
 import type { ComponentChildren } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { saveAnnotation, type AnnotationInput } from '../../db/annotations';
+import type { AnnotationInput } from '../../app/annotation';
 import { tradeRisk } from '../../domain/risk';
 import type { TradeAnnotation } from '../../domain/types';
-import { deleteManualTrade } from '../../db/manualTrades';
 import { isJournaled } from '../../domain/journaled';
 import { manualKeyOf } from '../../domain/manualTrade';
 import { JournalFields, toDraft, toInput, type JournalDraft } from '../components/JournalFields';
 import { Screenshots } from '../components/Screenshots';
-import { db, useLiveQuery } from '../db';
+import { call, get, getMany, list } from '../api';
+import { useLiveQuery } from '../db';
 import {
   formatDateTime,
   formatDuration,
@@ -22,29 +22,30 @@ import { href, navigate } from '../router';
 const AUTOSAVE_MS = 600;
 
 export function TradeDetailPage({ id }: { id: string }) {
-  const trade = useLiveQuery(() => db.trades.get(id).then((t) => t ?? null), [id]);
+  const trade = useLiveQuery(() => get('trades', id).then((t) => t ?? null), [id]);
   const account = useLiveQuery(
-    async () => (trade ? ((await db.accounts.get(trade.accountId)) ?? null) : null),
+    async () => (trade ? ((await get('accounts', trade.accountId)) ?? null) : null),
     [trade?.accountId],
   );
   const spec = useLiveQuery(
-    async () => (trade ? ((await db.instruments.get(trade.root)) ?? null) : null),
+    async () => (trade ? ((await get('instruments', trade.root)) ?? null) : null),
     [trade?.root],
   );
-  const annotation = useLiveQuery(() => db.annotations.get(id).then((a) => a ?? null), [id]);
+  const annotation = useLiveQuery(() => get('annotations', id).then((a) => a ?? null), [id]);
   const siblings = useLiveQuery(
     async () =>
       trade
-        ? (await db.trades.where('accountId').equals(trade.accountId).sortBy('openTime')).map(
-            (t) => t.id,
-          )
+        ? (await list('trades', { field: 'accountId', value: trade.accountId }))
+            .slice()
+            .sort((a, b) => a.openTime - b.openTime)
+            .map((t) => t.id)
         : [],
     [trade?.accountId],
   );
   // Next trade (after this one, else from the start) that has no journal yet.
   const nextToJournal = useLiveQuery(async () => {
     if (!siblings) return undefined;
-    const notes = await db.annotations.bulkGet(siblings);
+    const notes = await getMany('annotations', 'tradeId', siblings);
     const open = siblings.filter((t, i) => t !== id && !isJournaled(notes[i]));
     const index = siblings.indexOf(id);
     return open.find((t) => siblings.indexOf(t) > index) ?? open[0] ?? null;
@@ -134,7 +135,7 @@ export function TradeDetailPage({ id }: { id: string }) {
               class="danger"
               onClick={() => {
                 if (!confirm('Delete this manual trade with its journal and screenshots?')) return;
-                void deleteManualTrade(db, trade.accountId, manualKey).then(() =>
+                void call('deleteManualTrade', trade.accountId, manualKey).then(() =>
                   navigate('trades', { account: trade.accountId }),
                 );
               }}
@@ -220,7 +221,7 @@ function AnnotationEditor(props: {
   const save = (d: JournalDraft) => {
     window.clearTimeout(timer.current);
     timer.current = undefined;
-    saveAnnotation(db, tradeId, toInput(d)).then(
+    call('saveAnnotation', tradeId, toInput(d)).then(
       () => {
         if (latest.current === d) setStatus('saved');
       },

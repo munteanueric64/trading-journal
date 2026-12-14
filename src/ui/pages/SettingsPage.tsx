@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'preact/hooks';
-import { deleteCsvPreset, loadCsvPresets } from '../../db/csvPresets';
-import { rebuildAllTrades } from '../../db/repository';
 import type { InstrumentSpec } from '../../domain/types';
 import { BackupCard } from '../components/BackupCard';
-import { db, useLiveQuery } from '../db';
+import { call, csvPresets, list } from '../api';
+import { downloadBackup } from '../backup';
+import { useLiveQuery } from '../db';
 import { themePreference, type ThemePreference } from '../theme';
 
 export function SettingsPage() {
@@ -35,7 +35,9 @@ export function SettingsPage() {
 }
 
 function Instruments() {
-  const stored = useLiveQuery(() => db.instruments.orderBy('root').toArray());
+  const stored = useLiveQuery(async () =>
+    [...(await list('instruments'))].sort((a, b) => a.root.localeCompare(b.root)),
+  );
   const [rows, setRows] = useState<InstrumentSpec[]>([]);
   const [dirty, setDirty] = useState(false);
   const [message, setMessage] = useState('');
@@ -142,11 +144,7 @@ function Instruments() {
           disabled={!dirty}
           onClick={async () => {
             const valid = rows.filter((r) => r.root.trim() && r.pointValue > 0 && r.tickSize > 0);
-            await db.transaction('rw', db.instruments, async () => {
-              await db.instruments.clear();
-              await db.instruments.bulkPut(valid);
-            });
-            await rebuildAllTrades(db);
+            await call('replaceInstruments', valid);
             setDirty(false);
             setMessage(`Saved ${valid.length} instruments and recalculated trades.`);
           }}
@@ -164,21 +162,20 @@ function DangerZone() {
     <div class="card">
       <h2>Data</h2>
       <p class="muted small">
-        Everything is stored in this browser only. Clearing the browser's site data deletes it, so
-        download a backup first.
+        Everything is stored in the journal database on this computer (the <code>journal.db</code>{' '}
+        file in the data folder). Deleting all data also asks to download a backup first.
       </p>
       <button
         class="danger"
         onClick={async () => {
           if (
             !confirm(
-              'Delete ALL accounts, trades, notes and settings from this browser? This cannot be undone.',
+              'Delete ALL accounts, trades, notes and settings from the journal? This cannot be undone.',
             )
           )
             return;
-          db.close();
-          await db.delete();
-          location.reload();
+          if (confirm('Download a backup of the current data first?')) await downloadBackup();
+          await call('deleteAllData');
         }}
       >
         Delete all data
@@ -188,7 +185,7 @@ function DangerZone() {
 }
 
 function CsvPresets() {
-  const presets = useLiveQuery(() => loadCsvPresets(db)) ?? [];
+  const presets = useLiveQuery(csvPresets) ?? [];
   if (presets.length === 0) return null;
   return (
     <div class="card">
@@ -216,7 +213,8 @@ function CsvPresets() {
                   <button
                     class="danger"
                     onClick={() => {
-                      if (confirm(`Delete the preset "${p.name}"?`)) void deleteCsvPreset(db, p.id);
+                      if (confirm(`Delete the preset "${p.name}"?`))
+                        void call('deleteCsvPreset', p.id);
                     }}
                   >
                     Delete

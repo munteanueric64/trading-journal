@@ -1,19 +1,21 @@
 # CLAUDE.md — project conventions
 
-Personal trading journal: static SPA (Vite + TypeScript strict + Preact), data in IndexedDB
-(Dexie), deployed to GitHub Pages. Data comes in only as files the user imports
-(no broker APIs, no local scripts).
+Personal trading journal that runs on the user's computer (Windows): a local Node server
+(`server/`, built-in `node:sqlite`) keeps the data in one SQLite file and serves the
+Preact SPA (Vite + TypeScript strict). Data comes in only as files the user imports
+(no broker APIs). The GitHub Pages site is the frozen browser-only demo (no deploy workflow).
 
 ## Commands
 
-| Task                             | Command                                                                               |
-| -------------------------------- | ------------------------------------------------------------------------------------- |
-| Dev server                       | `npm run dev`                                                                         |
-| Unit tests                       | `npm test` (watch: `npm run test:watch`)                                              |
-| Type check                       | `npm run typecheck`                                                                   |
-| Build                            | `npm run build` (output `dist/`, base `/trading-journal/`, override with `BASE_PATH`) |
-| Format                           | `npm run format` / `npm run format:check`                                             |
-| All checks (run before every PR) | `npm run check && npm run format:check`                                               |
+| Task                             | Command                                                                     |
+| -------------------------------- | --------------------------------------------------------------------------- |
+| Build app + server, start        | `npm run build && npm start` (127.0.0.1:5174; Windows: `start-journal.bat`) |
+| Dev server (UI hot reload)       | `npm run dev` (proxies `/api` to the running server)                        |
+| Unit tests                       | `npm test` (watch: `npm run test:watch`)                                    |
+| Type check                       | `npm run typecheck`                                                         |
+| Build                            | `npm run build` (app → `dist/`, server → `dist-server/main.js`)             |
+| Format                           | `npm run format` / `npm run format:check`                                   |
+| All checks (run before every PR) | `npm run check && npm run format:check`                                     |
 
 ## Workflow rules
 
@@ -38,13 +40,19 @@ Personal trading journal: static SPA (Vite + TypeScript strict + Preact), data i
 src/
   domain/     pure logic: types, instruments, P&L, pairing (fills → trades), stats. No DOM, no DB.
   importers/  one module per source; each returns normalized fills (or closed positions).
-  db/         Dexie schema + repositories.
-  app/        app-level logic without UI (import planning: account matching, reconciliation).
-  ui/         Preact UI: db.ts (single Dexie instance + useLiveQuery hook), router.ts (hash
-              routes), theme.ts, format.ts, icons.tsx, charts/, components/, pages/ (Dashboard, Trades, TradeDetail, Calendar, Import,
-              AddTrade, Accounts, Settings).
-  pwa/        service worker generator (used by vite.config.ts at build) + registration/update.
+  app/        app-level logic without UI, shared by server and UI: stored record types
+              (records.ts), ids, annotation cleaning, backup format/parse, import planning.
+  ui/         Preact UI: api.ts (fetch client, dataVersion), db.ts (useLiveQuery hook),
+              router.ts (hash routes), theme.ts, format.ts, icons.tsx, charts/, components/,
+              pages/ (Dashboard, Trades, TradeDetail, Calendar, Import, AddTrade, Accounts,
+              Settings).
   styles/     CSS variables (light/dark tokens).
+server/
+  sqlite.ts   generic Table<T> over node:sqlite (camelCase fields ↔ snake_case columns).
+  schema.ts   table specs, SQL views, migrations (PRAGMA user_version), Store.
+  store/      repositories (import, rebuild, annotations, journal, settings, manual, backup).
+  api.ts      readable tables + the command list (RPC). http.ts: request handling. main.ts: start.
+start-journal.bat  Windows launcher (checks Node, installs, builds, starts, opens browser).
 public/       manifest.webmanifest, icons (drawn by scripts/make_icons.py).
 samples/      anonymized example exports used by tests.
 ```
@@ -53,7 +61,7 @@ samples/      anonymized example exports used by tests.
 
 - **UI language:** English. Docs: English.
 - **Framework:** Preact + @preact/signals (small, component model for tables/forms).
-- **Routing:** hash router (GitHub Pages has no SPA rewrites).
+- **Routing:** hash router (kept from the Pages version; the server also falls back to index.html).
 - **Time:** store all timestamps as UTC epoch ms. Futures trading day starts 17:00
   America/Chicago. Display in the user's timezone (default Europe/Bucharest).
   MT5 reports have no timezone → server timezone configured per account.
@@ -64,9 +72,24 @@ samples/      anonymized example exports used by tests.
   re-imports never lose it.
 - **Annotations:** autosaved from the trade page (`#/trade?id=`). Tag and setup names are stored
   on the annotation; the `tags`/`setups` tables only feed suggestions. Screenshots are Blobs
-  in IndexedDB (paste, drop or file picker). R-multiple: annotation risk amount, else initial
+  in the database (paste, drop or file picker; uploaded after a manual trade is saved). R-multiple: annotation risk amount, else initial
   stop × largest position × point value (`domain/risk.ts`); MT5 trades need the risk amount.
-- **Backup:** versioned JSON (`db/backup.ts`, `format: trading-journal-backup`, `version`).
+- **Local server:** listens on 127.0.0.1 only; checks the Host header (DNS rebinding) and
+  requires a same-origin `Origin` on every non-GET request (CSRF). Reads:
+  `GET /api/tables/:name[?field=value]`, `/api/tables/:name/:key` (fills are not exposed).
+  Writes: `POST /api/rpc/:command {args}` (commands in `server/api.ts`, all synchronous in one
+  transaction where needed). Screenshots: `POST /api/screenshots?tradeId=|day=` (raw image
+  body), `GET /api/screenshots/:id/image`. `GET /api/backup` returns the backup JSON.
+  Data dir `~/Documents/TradingJournal` (`TJ_DATA_DIR`), port 5174 (`TJ_PORT`); a daily
+  `VACUUM INTO` copy goes to `backups/` (last 14 kept).
+- **Database:** add a migration step in `Store.migrate` and bump `SCHEMA_VERSION` when tables
+  change; a newer database is refused. Views `v_trades` and `v_days` are for the user's own
+  SQL analysis: keep their columns stable.
+- **UI data access:** only through `ui/api.ts` (`list`, `get`, `call`, `uploadScreenshot`).
+  Every command bumps `dataVersion`, which re-runs all `useLiveQuery` hooks; reads are cached
+  per URL until then. Reads inside `useLiveQuery` must never call a command (it would loop).
+- **Backup:** versioned JSON (`app/backupFormat.ts`, `server/store/backup.ts`,
+  `format: trading-journal-backup`, `version`). Same format as the browser version.
   Trades are not exported (rebuilt after restore); screenshots are base64. Restore validates
   first, then replaces everything in one transaction. Bump `BACKUP_VERSION` and add a
   migration in `parseBackup` when the stored shape changes; never drop old versions.
@@ -88,7 +111,7 @@ samples/      anonymized example exports used by tests.
 - **Manual trades:** `#/add-trade` (edit: `?edit=<tradeId>`, prefill: `?date=`, `?account=`).
   A manual trade is one entry + optional exit fill with source `manual`, external ids
   `manual:<key>:open|close` (`domain/manualTrade.ts`), saved as its own import batch
-  (`db/manualTrades.ts`), so it shows in the import history. Editing undoes that batch and re-imports
+  (`server/store/manualTrades.ts`), so it shows in the import history. Editing undoes that batch and re-imports
   with the same key: the trade id and its journal stay. Without an instrument spec (CFD/FX) the
   platform profit is required and stored as `brokerProfit`. The journal fields are one shared
   component (`ui/components/JournalFields.tsx`) for the trade page and the add form.
@@ -98,11 +121,6 @@ samples/      anonymized example exports used by tests.
   account, and is removed when emptied; day screenshots use `Screenshot.day`.
 - **Live queries:** `useLiveQuery` returns `undefined` until the result for the _current_ deps
   arrives. Forms that initialise from a query must wait for it (and be keyed by the record id).
-- **PWA / offline:** no Workbox. At build, a small plugin in `vite.config.ts` writes
-  `dist/sw.js` with every built file (maps excluded) and a content hash as cache version.
-  The worker precaches everything, answers navigations with the cached `index.html` and
-  assets from cache (`ignoreVary`: module scripts carry an Origin header). A new build waits
-  until the user clicks "Reload" in the update bar. Only active in production builds.
 - **Pairing:** one central engine. Strategy `fifo-flat` (futures, MT5 netting: a trade
   runs from flat to flat; reversal fills are split) and `position-id` (MT5 hedging).
 - **Dedup:** fill id = hash(account, source, external id); fallback hash of fields +
@@ -110,7 +128,7 @@ samples/      anonymized example exports used by tests.
 - **MT5:** use the broker's profit/commission/swap from the report (CFD contract sizes
   are not in the report). R-multiple needs the _initial_ stop: the report's S/L is the
   last one (may have been moved to break-even).
-- **No APIs or scripts (user decision):** Rithmic R|Protocol would need conformance approval
+- **No broker APIs (user decision):** Rithmic R|Protocol would need conformance approval
   and the user prefers uploading files; futures data comes from MotiveWave CSV exports, MT5
   from its reports.
 
@@ -143,6 +161,7 @@ Time,Action,Quantity,Price,Commission,Fill Id`. Time like `09/15/2026 18:39:18.8
 - **FivePercent (The5ers) MT5 server time:** observed UTC+2 in December 2026. Whether the
   summer offset follows EU or US DST is not verified yet.
 - **UI checks:** besides unit tests, drive the built app with Playwright (`npm run build`,
-  `npx vite preview`, import the files in `/samples` through the UI) before opening a UI PR.
+  `TJ_DATA_DIR=<temp dir> npm start`, import the files in `/samples` through the UI) before
+  opening a UI PR.
 - **Verification habit:** every importer has an end-to-end test (sample → DB → trades →
   balance) whose expected values are computed independently from the sample.

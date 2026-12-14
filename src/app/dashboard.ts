@@ -1,6 +1,6 @@
 import { dailySummaries, type DaySummary } from '../domain/daily';
 import type { TradeAnnotation } from '../domain/types';
-import type { StoredTrade } from '../db/schema';
+import type { StoredTrade } from './records';
 import { inRange, type DayRange } from './dateRange';
 
 /** Unit of the dashboard figures: account currency or R-multiples. */

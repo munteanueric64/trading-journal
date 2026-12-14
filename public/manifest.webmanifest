@@ -1,7 +1,7 @@
 {
   "name": "Trading Journal",
   "short_name": "Journal",
-  "description": "Personal trading journal for prop firm accounts. Data stays in your browser.",
+  "description": "Personal trading journal for prop firm accounts. Data stays on your computer.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

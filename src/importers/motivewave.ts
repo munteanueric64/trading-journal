@@ -1,6 +1,6 @@
 import { parseRoot } from '../domain/instruments';
 import type { Side } from '../domain/types';
-import type { ImportedFill } from '../db/repository';
+import type { ImportedFill } from '../app/records';
 import { decodeText, headerIndex, parseCsv } from './shared/csv';
 import { zonedTimeToUtc } from './shared/time';
 import {

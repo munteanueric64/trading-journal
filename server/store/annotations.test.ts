@@ -1,26 +1,23 @@
-import 'fake-indexeddb/auto';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { cleanAnnotation, normalizeTags } from '../../src/app/annotation';
+import type { ImportedFill } from '../../src/app/records';
 import {
   addScreenshot,
-  cleanAnnotation,
   deleteScreenshot,
-  normalizeTags,
   saveAnnotation,
   updateScreenshotCaption,
 } from './annotations';
-import { createAccount, importFills, rebuildTrades, type ImportedFill } from './repository';
-import { JournalDB } from './schema';
+import { createAccount, importFills, rebuildTrades } from './repository';
+import { Store } from '../schema';
 
-let db: JournalDB;
+let db: Store;
 let counter = 0;
 beforeEach(async () => {
   counter += 1;
-  db = new JournalDB(`annotations-${counter}`);
-  await db.open();
+  db = Store.open(':memory:');
 });
 afterEach(async () => {
   db.close();
-  await db.delete();
 });
 
 describe('normalizeTags', () => {
@@ -76,12 +73,12 @@ describe('saveAnnotation', () => {
   it('stores the annotation and registers new tags and setups once', async () => {
     await saveAnnotation(db, 't1', { tags: ['absorption', 'FOMO'], setup: 'ORB' });
     await saveAnnotation(db, 't2', { tags: ['fomo', 'iceberg'], setup: 'orb' });
-    expect((await db.tags.toArray()).map((t) => t.name).sort()).toEqual([
+    expect((await db.tags.all()).map((t) => t.name).sort()).toEqual([
       'FOMO',
       'absorption',
       'iceberg',
     ]);
-    expect((await db.setups.toArray()).map((s) => s.name)).toEqual(['ORB']);
+    expect((await db.setups.all()).map((s) => s.name)).toEqual(['ORB']);
     expect((await db.annotations.get('t2'))?.tags).toEqual(['fomo', 'iceberg']);
   });
 
@@ -131,27 +128,29 @@ describe('saveAnnotation', () => {
       fills,
     };
     await importFills(db, request);
-    const tradeId = (await db.trades.toArray())[0]!.id;
+    const tradeId = (await db.trades.all())[0]!.id;
     await saveAnnotation(db, tradeId, { tags: ['a'], notes: 'keep me' });
 
     await rebuildTrades(db, account.id);
     await importFills(db, request);
-    expect((await db.trades.toArray()).map((t) => t.id)).toEqual([tradeId]);
+    expect((await db.trades.all()).map((t) => t.id)).toEqual([tradeId]);
     expect((await db.annotations.get(tradeId))?.notes).toBe('keep me');
   });
 });
 
 describe('screenshots', () => {
   it('adds, captions and deletes', async () => {
-    const shot = await addScreenshot(db, {
-      tradeId: 't1',
-      blob: new Blob(['png-bytes'], { type: 'image/png' }),
-    });
+    const shot = addScreenshot(
+      db,
+      { tradeId: 't1' },
+      { mime: 'image/png', data: new TextEncoder().encode('png-bytes') },
+    );
+    expect('data' in shot).toBe(false);
     await updateScreenshotCaption(db, shot.id, '  entry  ');
     let row = await db.screenshots.get(shot.id);
     expect(row?.caption).toBe('entry');
-    expect(row?.blob.type).toBe('image/png');
-    expect(await row?.blob.text()).toBe('png-bytes');
+    expect(row?.mime).toBe('image/png');
+    expect(new TextDecoder().decode(row?.data)).toBe('png-bytes');
     await updateScreenshotCaption(db, shot.id, '');
     row = await db.screenshots.get(shot.id);
     expect(row && 'caption' in row).toBe(false);

@@ -1,5 +1,5 @@
 import { useState } from 'preact/hooks';
-import type { NewAccount } from '../../db/repository';
+import type { NewAccount } from '../../app/records';
 import type { AccountKind, AccountStatus, Platform } from '../../domain/types';
 import { TIMEZONES, timezoneLabel } from '../timezones';
 

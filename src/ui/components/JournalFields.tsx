@@ -1,8 +1,9 @@
 import { useState } from 'preact/hooks';
-import type { AnnotationInput } from '../../db/annotations';
+import type { AnnotationInput } from '../../app/annotation';
 import type { TradeRisk } from '../../domain/risk';
 import type { TradeAnnotation } from '../../domain/types';
-import { db, useLiveQuery } from '../db';
+import { byName, list } from '../api';
+import { useLiveQuery } from '../db';
 import { formatMoney, formatR, pnlClass } from '../format';
 
 /** Editable state of the journal fields of a trade (numbers kept as typed). */
@@ -67,8 +68,8 @@ export function JournalFields(props: {
 }) {
   const { draft, update, risk, brokerPnl, currency } = props;
   const [tagText, setTagText] = useState('');
-  const allTags = useLiveQuery(() => db.tags.orderBy('name').toArray()) ?? [];
-  const allSetups = useLiveQuery(() => db.setups.orderBy('name').toArray()) ?? [];
+  const allTags = useLiveQuery(() => list('tags').then(byName)) ?? [];
+  const allSetups = useLiveQuery(() => list('setups').then(byName)) ?? [];
 
   const addTag = (name: string) => {
     const tag = name.trim();

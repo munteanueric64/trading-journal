@@ -5,29 +5,25 @@ import {
   LAST_BACKUP_KEY,
   parseBackup,
   REMINDER_DAYS_KEY,
-  restoreBackup,
   summarizeBackup,
   type BackupFile,
   type BackupSummary,
-} from '../../db/backup';
+} from '../../app/backupFormat';
+import { call, setting } from '../api';
 import { downloadBackup } from '../backup';
-import { db, useLiveQuery } from '../db';
+import { useLiveQuery } from '../db';
 import { formatDateTime } from '../format';
 
 export function BackupCard() {
-  const lastBackupAt = useLiveQuery(() =>
-    db.settings.get(LAST_BACKUP_KEY).then((s) => (s?.value as number | undefined) ?? null),
-  );
+  const lastBackupAt = useLiveQuery(() => setting<number>(LAST_BACKUP_KEY).then((v) => v ?? null));
   const reminderDays = useLiveQuery(() =>
-    db.settings
-      .get(REMINDER_DAYS_KEY)
-      .then((s) => (s?.value as number | undefined) ?? DEFAULT_REMINDER_DAYS),
+    setting<number>(REMINDER_DAYS_KEY).then((v) => v ?? DEFAULT_REMINDER_DAYS),
   );
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
   const [pending, setPending] = useState<
-    { backup: BackupFile; summary: BackupSummary; fileName: string } | undefined
+    { text: string; summary: BackupSummary; fileName: string } | undefined
   >(undefined);
   const [saveFirst, setSaveFirst] = useState(true);
 
@@ -49,8 +45,9 @@ export function BackupCard() {
     run(async () => {
       setPending(undefined);
       try {
-        const backup = parseBackup(await file.text());
-        setPending({ backup, summary: summarizeBackup(backup), fileName: file.name });
+        const text = await file.text();
+        const backup: BackupFile = parseBackup(text);
+        setPending({ text, summary: summarizeBackup(backup), fileName: file.name });
       } catch (e) {
         throw e instanceof BackupError ? e : new Error(`Could not read ${file.name}.`);
       }
@@ -60,7 +57,7 @@ export function BackupCard() {
     run(async () => {
       if (!pending) return;
       if (saveFirst) await downloadBackup();
-      await restoreBackup(db, pending.backup);
+      await call('restoreBackup', pending.text);
       setMessage(`Restored ${pending.fileName}.`);
       setPending(undefined);
     });
@@ -70,9 +67,9 @@ export function BackupCard() {
     <div class="card">
       <h2>Backup</h2>
       <p class="muted small">
-        All data lives only in this browser. Download a backup regularly and keep it somewhere safe
-        (it contains your accounts, executions, notes and screenshots). Restore it here or in
-        another browser.
+        The journal keeps a daily copy of its database in the <code>backups</code> folder next to
+        it. A backup file holds everything (accounts, executions, notes and screenshots) in one JSON
+        file: keep one somewhere else too. Backups from the browser version restore here.
       </p>
       <p>
         Last backup:{' '}
@@ -108,7 +105,7 @@ export function BackupCard() {
             value={reminderDays ?? DEFAULT_REMINDER_DAYS}
             onChange={(e) => {
               const days = Math.max(0, Math.round(Number(e.currentTarget.value) || 0));
-              void db.settings.put({ key: REMINDER_DAYS_KEY, value: days });
+              void call('setSetting', REMINDER_DAYS_KEY, days);
             }}
           />
           days (0 = off)
@@ -126,7 +123,7 @@ export function BackupCard() {
             {c.screenshots} screenshots, {c.journal} journal days.
           </p>
           <p>
-            <strong>Restoring replaces all data in this browser.</strong>
+            <strong>Restoring replaces all data in the journal.</strong>
           </p>
           <label class="row small">
             <input

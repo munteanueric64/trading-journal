@@ -1,8 +1,9 @@
 import { useState } from 'preact/hooks';
-import { createAccount, deleteAccount, updateAccount, type NewAccount } from '../../db/repository';
+import type { NewAccount } from '../../app/records';
 import type { Account } from '../../domain/types';
 import { AccountForm } from '../components/AccountForm';
-import { db, useLiveQuery } from '../db';
+import { byName, call, list } from '../api';
+import { useLiveQuery } from '../db';
 import { formatMoney } from '../format';
 import { navigate } from '../router';
 
@@ -25,10 +26,10 @@ function toNewAccount(a: Account): NewAccount {
 }
 
 export function AccountsPage({ params }: { params: URLSearchParams }) {
-  const accounts = useLiveQuery(() => db.accounts.orderBy('name').toArray());
+  const accounts = useLiveQuery(() => list('accounts').then(byName));
   const counts = useLiveQuery(async () => {
     const map = new Map<string, number>();
-    await db.trades.each((t) => map.set(t.accountId, (map.get(t.accountId) ?? 0) + 1));
+    for (const t of await list('trades')) map.set(t.accountId, (map.get(t.accountId) ?? 0) + 1);
     return map;
   });
   const editId = params.get('edit');
@@ -46,8 +47,8 @@ export function AccountsPage({ params }: { params: URLSearchParams }) {
           submitLabel={editing === 'new' ? 'Create account' : 'Save'}
           onCancel={() => navigate('accounts')}
           onSubmit={async (acc) => {
-            if (editing === 'new') await createAccount(db, acc);
-            else await updateAccount(db, editing.id, acc);
+            if (editing === 'new') await call('createAccount', acc);
+            else await call('updateAccount', editing.id, acc);
             setMessage(`Saved ${acc.name}`);
             navigate('accounts');
           }}
@@ -108,7 +109,7 @@ export function AccountsPage({ params }: { params: URLSearchParams }) {
                           )
                         )
                           return;
-                        await deleteAccount(db, a.id);
+                        await call('deleteAccount', a.id);
                         setMessage(`Deleted ${a.name}`);
                       }}
                     >

@@ -1,4 +1,4 @@
-import type { ImportedFill, ImportedLedgerEntry } from '../db/repository';
+import type { ImportedFill, ImportedLedgerEntry } from '../app/records';
 import type { ImportSource, PairingStrategy, Platform } from '../domain/types';
 
 /** Data for one account found in an import file. */

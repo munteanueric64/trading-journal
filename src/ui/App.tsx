@@ -1,5 +1,4 @@
 import { useEffect, useState } from 'preact/hooks';
-import { applyUpdate, updateAvailable } from '../pwa/register';
 import { Icon, type IconName } from './icons';
 import { AccountsPage } from './pages/AccountsPage';
 import { AddTradePage } from './pages/AddTradePage';
@@ -70,7 +69,7 @@ export function App() {
             {dark ? 'Light mode' : 'Dark mode'}
           </button>
           <p class="private">
-            <span class="dot" aria-hidden="true" /> Saved privately in this browser
+            <span class="dot" aria-hidden="true" /> Saved on this computer
           </p>
         </div>
       </aside>
@@ -90,14 +89,6 @@ export function App() {
             Trading Journal
           </a>
         </header>
-        {updateAvailable.value && (
-          <div class="update-bar" role="status">
-            A new version of the journal is available.
-            <button class="primary" onClick={applyUpdate}>
-              Reload
-            </button>
-          </div>
-        )}
         <main class="container">
           {route === 'dashboard' && <DashboardPage />}
           {route === 'trades' && <TradesPage params={params} />}
