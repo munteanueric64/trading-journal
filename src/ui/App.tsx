@@ -1,5 +1,6 @@
 import { location, ROUTES, href } from './router';
 import { AccountsPage } from './pages/AccountsPage';
+import { CalendarPage } from './pages/CalendarPage';
 import { DashboardPage } from './pages/DashboardPage';
 import { ImportPage } from './pages/ImportPage';
 import { SettingsPage } from './pages/SettingsPage';
@@ -29,6 +30,7 @@ export function App() {
         {route === 'dashboard' && <DashboardPage />}
         {route === 'trades' && <TradesPage params={params} />}
         {route === 'trade' && <TradeDetailPage id={params.get('id') ?? ''} />}
+        {route === 'calendar' && <CalendarPage params={params} />}
         {route === 'import' && <ImportPage />}
         {route === 'accounts' && <AccountsPage params={params} />}
         {route === 'settings' && <SettingsPage />}

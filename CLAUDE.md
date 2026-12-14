@@ -41,7 +41,7 @@ src/
   db/         Dexie schema + repositories.
   app/        app-level logic without UI (import planning: account matching, reconciliation).
   ui/         Preact UI: db.ts (single Dexie instance + useLiveQuery hook), router.ts (hash
-              routes), theme.ts, format.ts, components/, pages/ (Dashboard, Trades, TradeDetail, Import,
+              routes), theme.ts, format.ts, components/, pages/ (Dashboard, Trades, TradeDetail, Calendar, Import,
               Accounts, Settings).
   styles/     CSS variables (light/dark tokens).
 bridge/       Python scripts run locally on Windows (MT5 export, Rithmic skeleton).
@@ -74,6 +74,11 @@ samples/      anonymized example exports used by tests.
   tokens and rebuild on theme change. One y-axis per chart; profit/loss also shown by sign
   and position, never by color alone. Daily figures group trades by the trading day of
   their open time (`domain/daily.ts`), the same day the Trades filter and calendar use.
+- **Calendar:** month grid Monday-first with a week total column; a day groups trades by
+  trading day (as everywhere). The daily journal (pre/post session) is per day, not per
+  account, and is removed when emptied; day screenshots use `Screenshot.day`.
+- **Live queries:** `useLiveQuery` returns `undefined` until the result for the _current_ deps
+  arrives. Forms that initialise from a query must wait for it (and be keyed by the record id).
 - **Pairing:** one central engine. Strategy `fifo-flat` (futures, MT5 netting: a trade
   runs from flat to flat; reversal fills are split) and `position-id` (MT5 hedging).
 - **Dedup:** fill id = hash(account, source, external id); fallback hash of fields +

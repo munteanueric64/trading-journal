@@ -22,6 +22,7 @@ import {
   formatR,
   pnlClass,
 } from '../format';
+import { href, navigate } from '../router';
 import { ChartCanvas, withAlpha } from './ChartCanvas';
 
 const shortDate = new Intl.DateTimeFormat('en-GB', { day: '2-digit', month: 'short' });
@@ -270,7 +271,7 @@ export function Performance(props: {
             <h2>Daily net P&L</h2>
             <p class="muted small chart-sub">
               {dStats.greenDays} green · {dStats.redDays} red ·{' '}
-              {dStats.days - dStats.greenDays - dStats.redDays} flat (by trading day)
+              {dStats.days - dStats.greenDays - dStats.redDays} flat · click a bar to open the day
             </p>
             <ChartCanvas<'bar'>
               label={`Daily net P&L for ${days.length} trading days`}
@@ -293,6 +294,14 @@ export function Performance(props: {
                   ],
                 },
                 options: {
+                  onClick: (_e, elements) => {
+                    const d = elements[0] && days[elements[0].index];
+                    if (d) navigate('calendar', { day: d.day });
+                  },
+                  onHover: (e, elements) => {
+                    const target = e.native?.target as HTMLElement | undefined;
+                    if (target) target.style.cursor = elements.length ? 'pointer' : 'default';
+                  },
                   ...baseOptions(c, currency, {
                     callbacks: {
                       title: (items: TooltipItem<'bar'>[]) => days[items[0]!.dataIndex]!.day,
@@ -324,7 +333,9 @@ export function Performance(props: {
                   <tbody>
                     {[...days].reverse().map((d) => (
                       <tr key={d.day}>
-                        <td>{d.day}</td>
+                        <td>
+                          <a href={href('calendar', { day: d.day })}>{d.day}</a>
+                        </td>
                         <td class="num">{d.trades}</td>
                         <td class="num">{d.wins}</td>
                         <td class="num">{d.losses}</td>

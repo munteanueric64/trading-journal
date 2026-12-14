@@ -467,6 +467,105 @@ details summary {
   font-variant-numeric: normal;
 }
 
+.calendar {
+  margin-top: 1rem;
+  display: grid;
+  gap: 4px;
+}
+
+.cal-head,
+.cal-week {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr)) minmax(0, 0.9fr);
+  gap: 4px;
+}
+
+.cal-head div {
+  font-size: 0.75rem;
+  color: var(--muted);
+  text-align: center;
+  padding-bottom: 0.15rem;
+}
+
+.cal-day,
+.cal-total {
+  min-height: 5.2rem;
+  padding: 0.35rem 0.45rem;
+  border-radius: 6px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.1rem;
+  text-align: left;
+  font-variant-numeric: tabular-nums;
+}
+
+.cal-day {
+  border: 1px solid var(--border);
+  background: var(--surface);
+}
+
+.cal-day:hover {
+  border-color: var(--muted);
+}
+
+.cal-day.weekend {
+  background: var(--surface-2);
+}
+
+.cal-day.outside {
+  opacity: 0.45;
+}
+
+.cal-day.win {
+  background: color-mix(in srgb, var(--profit) 14%, var(--surface));
+  border-color: color-mix(in srgb, var(--profit) 40%, var(--surface));
+}
+
+.cal-day.lose {
+  background: color-mix(in srgb, var(--loss) 14%, var(--surface));
+  border-color: color-mix(in srgb, var(--loss) 40%, var(--surface));
+}
+
+.cal-day.today .cal-date {
+  background: var(--accent);
+  color: var(--accent-text);
+  border-radius: 999px;
+  padding: 0 0.4rem;
+}
+
+.cal-day.selected {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.cal-date {
+  font-size: 0.8rem;
+  color: var(--muted);
+  display: flex;
+  gap: 0.25rem;
+}
+
+.cal-day.today .cal-date .cal-note {
+  color: inherit;
+}
+
+.cal-pnl {
+  font-weight: 600;
+  font-size: 0.95rem;
+  margin-top: auto;
+}
+
+.cal-count {
+  font-size: 0.75rem;
+  color: var(--muted);
+}
+
+.cal-total {
+  justify-content: flex-end;
+  background: var(--surface-2);
+}
+
 @media (max-width: 600px) {
   .container {
     padding: 0.75rem;
@@ -484,5 +583,22 @@ details summary {
   .nav a {
     padding: 0.8rem 0.5rem;
     font-size: 0.85rem;
+  }
+  .cal-head,
+  .cal-week,
+  .calendar {
+    gap: 2px;
+  }
+  .cal-day,
+  .cal-total {
+    min-height: 3.6rem;
+    padding: 0.2rem;
+  }
+  .cal-pnl {
+    font-size: 0.68rem;
+    letter-spacing: -0.02em;
+  }
+  .cal-count {
+    display: none;
   }
 }
